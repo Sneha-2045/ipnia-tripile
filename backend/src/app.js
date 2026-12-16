@@ -8,6 +8,7 @@ const hotelRoutes = require("./routes/hotelRoutes");
 const authRoutes = require("./routes/authRoutes");
 const itineraryRoutes = require("./routes/itineraryRoutes");
 const careerRoutes = require("./routes/careerRoutes");
+const blogRoutes = require("./routes/blogRoutes");
 const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
 
 function createApp() {
@@ -68,6 +69,7 @@ function createApp() {
   app.use("/api/auth", authRoutes);
   app.use("/api/itineraries", itineraryRoutes);
   app.use("/api/careers", careerRoutes);
+  app.use("/api/blog", blogRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

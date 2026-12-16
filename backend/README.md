@@ -549,3 +549,37 @@ A `bookingId` stub is already reserved in the Payment model / controller.
 - Payments: `/api/payments/*`
 - Company: Ipnia Services Pvt Ltd
 - Site: https://ipnia.com
+
+---
+
+## 18. Self-hosted AI blog automation
+
+Blog automation stores articles, generation history, topic history, and distributed generation locks in the existing MongoDB database. It calls a separately hosted Ollama HTTP service; the Render backend does not install or expose Ollama to browsers.
+
+### Production configuration
+
+Deploy Ollama on a persistent machine you control. Put an authenticated HTTPS gateway in front of it and permit only the IPNIA backend to reach that gateway where possible. Pull the configured open model on the Ollama host, then set these **server-side Render environment variables**:
+
+```text
+OLLAMA_BASE_URL=https://your-authenticated-ollama-host
+OLLAMA_API_KEY=<gateway bearer token>
+OLLAMA_MODEL=<installed Ollama model tag>
+OLLAMA_TIMEOUT_MS=180000
+BLOG_AUTOMATION_ENABLED=true
+BLOG_DAILY_LIMIT=3
+BLOG_TIMEZONE=Asia/Kolkata
+BLOG_SCHEDULE_TIMES=09:00,14:00,19:00
+```
+
+Never put the Ollama URL or token in a `VITE_*` variable. In production the backend rejects non-HTTPS Ollama URLs and missing bearer credentials. The admin dashboard can check the configured service and model before you enable scheduled publishing.
+
+### Behavior and endpoints
+
+- Scheduled work uses the MongoDB lock and unique slot key so backend restarts and multiple Render instances do not publish the same slot twice. Expired generation leases can be retried.
+- Each slot retries failed model/validation requests up to three times. It publishes only articles that pass the length, section, FAQ, metadata, internal-link, duplicate-topic, and source checks; failed attempts are retained in generation history.
+- The configured daily limit counts published and in-progress posts. Manual generation also observes that limit.
+- Public endpoints: `GET /api/blog`, `GET /api/blog/:slug`, and `GET /api/blog/sitemap.xml`.
+- Admin endpoints are under `/api/blog/admin/*` and require an account with the existing `admin` role. Recruiter access is insufficient.
+- On the Vercel frontend, `/sitemaps/sitemap-blog-live.xml` proxies to the database-backed sitemap and is listed in the sitemap index. The deployment must apply `vercel.json` rewrites for this runtime sitemap route.
+
+The automation defaults to disabled until configured. It cannot promise three successful publications during Ollama or database outages; it logs failures and never publishes incomplete output to meet the count.

@@ -91,6 +91,9 @@ for (const group of SITEMAP_GROUPS) {
   console.log(`wrote ${relPath} (${urls.length} urls)`);
 }
 
+// Runtime rewrite proxies this sitemap to MongoDB-backed published blog posts.
+childFiles.push({ path: "/sitemaps/sitemap-blog-live.xml", lastmod: today });
+
 writeFileSync(join(publicDir, "sitemap.xml"), sitemapIndexXml(childFiles), "utf8");
 console.log(`wrote /sitemap.xml index (${childFiles.length} children, ${valid.length} total urls)`);
 

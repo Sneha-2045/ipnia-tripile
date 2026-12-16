@@ -7,6 +7,7 @@ type SEOProps = {
   path: string;
   keywords?: string;
   image?: string;
+  ogType?: "website" | "article";
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
 };
 
@@ -37,7 +38,7 @@ const setCanonical = (url: string) => {
   canonical.setAttribute("href", url);
 };
 
-const SEO = ({ title, description, path, keywords, image, jsonLd }: SEOProps) => {
+const SEO = ({ title, description, path, keywords, image, jsonLd, ogType = "website" }: SEOProps) => {
   useEffect(() => {
     const fullTitle = title.includes("IPNIA") ? title : `${title} | IPNIA`;
     const normalizedPath = path.startsWith("/") ? path : `/${path}`;
@@ -59,7 +60,7 @@ const SEO = ({ title, description, path, keywords, image, jsonLd }: SEOProps) =>
 
     setMetaTag("og:title", fullTitle, true);
     setMetaTag("og:description", description, true);
-    setMetaTag("og:type", "website", true);
+    setMetaTag("og:type", ogType, true);
     setMetaTag("og:url", canonicalUrl, true);
     setMetaTag("og:image", ogImage, true);
 
@@ -88,7 +89,7 @@ const SEO = ({ title, description, path, keywords, image, jsonLd }: SEOProps) =>
       const existing = document.getElementById(scriptId);
       if (existing) existing.remove();
     };
-  }, [title, description, path, keywords, image, jsonLd]);
+  }, [title, description, path, keywords, image, jsonLd, ogType]);
 
   return null;
 };

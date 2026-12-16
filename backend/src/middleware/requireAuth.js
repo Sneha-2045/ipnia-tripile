@@ -50,4 +50,18 @@ module.exports = {
       return res.status(401).json({ success: false, message: "Session expired. Please sign in again." });
     }
   },
+  async requireAdmin(req, res, next) {
+    try {
+      const header = String(req.headers.authorization || "");
+      const match = header.match(/^Bearer\s+(.+)$/i);
+      if (!match) return res.status(401).json({ success: false, message: "Authentication required." });
+      const payload = verifyAuthToken(match[1].trim());
+      const user = await User.findById(payload?.sub).select("+role");
+      if (!user || user.role !== "admin") return res.status(403).json({ success: false, message: "Administrator access required." });
+      req.auth = { userId: String(user._id), email: user.email, role: user.role };
+      return next();
+    } catch {
+      return res.status(401).json({ success: false, message: "Session expired. Please sign in again." });
+    }
+  },
 };

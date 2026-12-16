@@ -69,6 +69,7 @@ import HotelVsAirbnb from "./pages/blog/HotelVsAirbnb";
 import BestPlacesToVisitUSAByMonth from "./pages/blog/BestPlacesToVisitUSAByMonth";
 import BudgetVacationPlanning from "./pages/blog/BudgetVacationPlanning";
 import { AirportTravelTips, FamilyVacationPlanning, SoloTravelTips, TravelPackingChecklist, WeekendGetawaysUSA } from "./pages/blog/AdditionalTravelGuides";
+import GeneratedBlogPost from "./pages/blog/GeneratedBlogPost";
 
 const queryClient = new QueryClient();
 
@@ -101,6 +102,7 @@ const App = () => (
               <Route path="/blog/weekend-getaways-usa" element={<WeekendGetawaysUSA />} />
               <Route path="/blog/travel-packing-checklist" element={<TravelPackingChecklist />} />
               <Route path="/blog/airport-travel-tips" element={<AirportTravelTips />} />
+              <Route path="/blog/:slug" element={<GeneratedBlogPost />} />
 
               {/* Flights SEO */}
               <Route path="/flights" element={<Index />} />

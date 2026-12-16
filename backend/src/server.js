@@ -2,6 +2,7 @@ require("dotenv").config();
 
 const { createApp } = require("./app");
 const { connectDatabase, disconnectDatabase } = require("./config/database");
+const { startBlogAutomationScheduler, stopBlogAutomationScheduler } = require("./services/blogScheduler");
 
 const PORT = Number(process.env.PORT) || 5000;
 
@@ -22,9 +23,11 @@ async function start() {
       console.log(`[server] Health: http://localhost:${PORT}/health`);
       console.log(`[server] Cashfree env: ${process.env.CASHFREE_ENV || "sandbox"}`);
     });
+    startBlogAutomationScheduler();
 
     const shutdown = async (signal) => {
       console.log(`[server] ${signal} received. Shutting down...`);
+      stopBlogAutomationScheduler();
       server.close(async () => {
         await disconnectDatabase();
         process.exit(0);

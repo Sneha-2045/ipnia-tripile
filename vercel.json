@@ -1,3 +1,9 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/sitemaps/sitemap-blog-live.xml",
+      "destination": "https://ipnia-tripile.onrender.com/api/blog/sitemap.xml"
+    },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
 }
