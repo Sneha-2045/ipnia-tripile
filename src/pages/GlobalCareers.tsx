@@ -46,6 +46,11 @@ const careerCategories = [
   "Software Development", "Data Science and AI", "Engineering", "Finance and Accounting",
   "Healthcare", "Hospitality", "Marketing", "Business Management",
 ];
+const jobTitleOptions = [
+  "Software Engineer", "Software Developer", "Web Developer", "Data Analyst", "Data Scientist",
+  "AI Engineer", "Product Manager", "Project Manager", "Business Analyst", "UX Designer",
+  "Marketing Specialist", "Accountant", "Sales Executive", "Customer Support Specialist",
+];
 const employmentOptions = ["FULLTIME", "CONTRACTOR", "PARTTIME", "INTERN"];
 const requirementOptions = ["under_3_years_experience", "more_than_3_years_experience", "no_experience", "no_degree"];
 const emptyPreferences: GlobalCareerPreferences = { preferredCountries: [], preferredCategories: [], recentSearches: [] };
@@ -169,6 +174,7 @@ function GlobalCareersSearchPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [countries, setCountries] = useState<GlobalCareerCountry[]>(fallbackCountries);
+  const [titleSelection, setTitleSelection] = useState("");
   const [keywords, setKeywords] = useState("");
   const [country, setCountry] = useState("IN");
   const [location, setLocation] = useState("");
@@ -284,7 +290,7 @@ function GlobalCareersSearchPage() {
         path="/global-careers"
         keywords="international jobs, jobs abroad for Indians, global careers, overseas jobs, remote international jobs"
       />
-      <section className="bg-[radial-gradient(ellipse_at_85%_15%,rgba(77,151,202,.28),transparent_38%),linear-gradient(118deg,#08192d_0%,#123a5b_58%,#245e80_100%)]">
+      <section className="career-hero bg-[radial-gradient(ellipse_at_85%_15%,rgba(77,151,202,.28),transparent_38%),linear-gradient(118deg,#08192d_0%,#123a5b_58%,#245e80_100%)]">
         <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-12 sm:px-6 md:py-16 lg:grid-cols-[1.05fr_.95fr] lg:px-8 lg:py-20">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-[.16em] text-[#f0ca72]"><Globe2 className="h-4 w-4" />Global Careers by IPNIA</p>
@@ -295,9 +301,10 @@ function GlobalCareersSearchPage() {
           <div className="rounded-3xl border border-white/20 bg-white/10 p-5 shadow-2xl backdrop-blur-lg sm:p-6">
             <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#e2b552] text-[#10253b]"><Search className="h-5 w-5" /></span><div><p className="font-heading text-xl font-bold text-white">Start your international job search</p><p className="text-sm text-white/65">Search by role, country and city.</p></div></div>
             <form onSubmit={(event) => void runSearch(event)} className="mt-5 grid gap-3 sm:grid-cols-2">
-              <label className="text-xs font-semibold text-white/80 sm:col-span-2">Job title or keywords<input value={keywords} onChange={(event) => setKeywords(event.target.value)} maxLength={160} required placeholder="e.g. software engineer" className="career-input mt-1.5 bg-white" /></label>
-              <label className="text-xs font-semibold text-white/80">Country<select value={country} onChange={(event) => setCountry(event.target.value)} className="career-input mt-1.5 bg-white">{countries.map((item) => <option key={item.code} value={item.code}>{item.name}{item.configured ? "" : " · setup required"}</option>)}</select></label>
-              <label className="text-xs font-semibold text-white/80">City or location<input value={location} onChange={(event) => setLocation(event.target.value)} maxLength={120} placeholder="Any location in country" className="career-input mt-1.5 bg-white" /></label>
+              <label className="text-xs font-semibold text-white/90 sm:col-span-2">Job title<select value={titleSelection} onChange={(event) => { const value = event.target.value; setTitleSelection(value); if (value !== "Other") setKeywords(value); else setKeywords(""); }} required className="career-input mt-1.5"><option value="" disabled>Select a job title</option>{jobTitleOptions.map((title) => <option key={title} value={title}>{title}</option>)}<option value="Other">Other title or keywords…</option></select></label>
+              {titleSelection === "Other" && <label className="text-xs font-semibold text-white/90 sm:col-span-2">Custom title or keywords<input value={keywords} onChange={(event) => setKeywords(event.target.value)} maxLength={160} required placeholder="e.g. software engineer" className="career-input mt-1.5" /></label>}
+              <label className="text-xs font-semibold text-white/90">Country<select value={country} onChange={(event) => setCountry(event.target.value)} className="career-input mt-1.5">{countries.map((item) => <option key={item.code} value={item.code}>{item.name}{item.configured ? "" : " · setup required"}</option>)}</select></label>
+              <label className="text-xs font-semibold text-white/90">City or location<input value={location} onChange={(event) => setLocation(event.target.value)} maxLength={120} placeholder="Any location in country" className="career-input mt-1.5" /></label>
               <Button type="submit" disabled={searching} className="ipnia-btn-gold h-12 rounded-xl font-bold sm:col-span-2">{searching ? "Searching real listings…" : "Search Jobs"}<ArrowRight className="ml-2 h-4 w-4" /></Button>
             </form>
           </div>
@@ -319,7 +326,7 @@ function GlobalCareersSearchPage() {
         <section className="mt-8 rounded-2xl border border-[#d9e3ec] bg-white p-4 sm:p-5" aria-labelledby="international-career-categories-heading">
           <div className="flex items-center gap-2"><BriefcaseBusiness className="h-4 w-4 text-[#9a6d0b]" /><h2 id="international-career-categories-heading" className="font-semibold text-[#17324d]">Popular international careers</h2></div>
           <p className="mt-1 text-xs text-slate-500">Choose a category to search current JSearch listings. These are searches, not static job offers.</p>
-          <div className="mt-3 flex flex-wrap gap-2">{careerCategories.map((category) => <button key={category} onClick={() => { setKeywords(category); void runSearch(undefined, 1, category); }} type="button" className="rounded-full border border-slate-200 bg-[#f7fafc] px-3 py-1.5 text-xs font-medium text-[#38536c] transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700">{category}</button>)}</div>
+          <div className="mt-3 flex flex-wrap gap-2">{careerCategories.map((category) => <button key={category} onClick={() => { setTitleSelection("Other"); setKeywords(category); void runSearch(undefined, 1, category); }} type="button" className="rounded-full border border-slate-200 bg-[#f7fafc] px-3 py-1.5 text-xs font-medium text-[#38536c] transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700">{category}</button>)}</div>
         </section>
 
         <section className="mt-8" aria-labelledby="job-listings-heading">
@@ -371,7 +378,7 @@ function GlobalCareersSearchPage() {
           {activeTab === "preferences" && user && <div className="mt-5 grid gap-5 lg:grid-cols-2">
             <section className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="font-semibold text-[#17324d]">Preferred countries</h3><div className="mt-3 grid gap-2 sm:grid-cols-2">{countries.map((item) => <label key={item.code} className="flex items-center gap-2 text-sm text-[#52677d]"><input type="checkbox" checked={preferences.preferredCountries.includes(item.code)} onChange={() => void togglePreference("preferredCountries", item.code)} className="accent-sky-600" />{item.name}</label>)}</div></section>
             <section className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="font-semibold text-[#17324d]">Preferred job categories</h3><div className="mt-3 grid gap-2 sm:grid-cols-2">{careerCategories.map((category) => <label key={category} className="flex items-center gap-2 text-sm text-[#52677d]"><input type="checkbox" checked={preferences.preferredCategories.includes(category)} onChange={() => void togglePreference("preferredCategories", category)} className="accent-sky-600" />{category}</label>)}</div></section>
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-2"><h3 className="font-semibold text-[#17324d]">Recent searches</h3>{preferences.recentSearches.length ? <ul className="mt-3 flex flex-wrap gap-2">{preferences.recentSearches.map((item, index) => <li key={`${item.searchedAt}-${index}`}><button onClick={() => { setKeywords(item.keywords); setCountry(item.country); setLocation(item.location); setActiveTab("search"); void searchGlobalCareers({ keywords: item.keywords, country: item.country, location: item.location }).then(setSearchResult).catch((error) => setSearchError(error.message)); }} className="rounded-full bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-800 hover:bg-sky-100">{item.keywords} · {item.countryName}{item.location ? ` · ${item.location}` : ""}</button></li>)}</ul> : <p className="mt-2 text-sm text-slate-600">Searches made while signed in will appear here.</p>}</section>
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-2"><h3 className="font-semibold text-[#17324d]">Recent searches</h3>{preferences.recentSearches.length ? <ul className="mt-3 flex flex-wrap gap-2">{preferences.recentSearches.map((item, index) => <li key={`${item.searchedAt}-${index}`}><button onClick={() => { setTitleSelection("Other"); setKeywords(item.keywords); setCountry(item.country); setLocation(item.location); setActiveTab("search"); void searchGlobalCareers({ keywords: item.keywords, country: item.country, location: item.location }).then(setSearchResult).catch((error) => setSearchError(error.message)); }} className="rounded-full bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-800 hover:bg-sky-100">{item.keywords} · {item.countryName}{item.location ? ` · ${item.location}` : ""}</button></li>)}</ul> : <p className="mt-2 text-sm text-slate-600">Searches made while signed in will appear here.</p>}</section>
           </div>}
         </section>
 

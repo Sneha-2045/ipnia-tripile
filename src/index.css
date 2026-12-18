@@ -958,6 +958,27 @@
   color: #805d12 !important;
 }
 
+/* Global Careers uses a dark, image-led hero, so shared light-surface overrides
+   must not darken its white copy and gold accents. */
+.ipnia-page.global-careers-page .career-hero [class~="text-white"] {
+  color: #ffffff !important;
+}
+.ipnia-page.global-careers-page .career-hero [class*="text-white/"] {
+  color: rgba(255, 255, 255, 0.86) !important;
+}
+.ipnia-page.global-careers-page .career-hero [class*="text-[#f0ca72]"],
+.ipnia-page.global-careers-page .career-hero [class*="text-[#e2b552]"] {
+  color: #f0ca72 !important;
+}
+.ipnia-page.global-careers-page .career-hero .career-input {
+  color: #17324d !important;
+  background-color: #ffffff !important;
+}
+.ipnia-page.global-careers-page .career-hero .career-input::placeholder {
+  color: #64748b !important;
+  opacity: 1;
+}
+
 .ipnia-page [class*="bg-[#0c1a2e]"],
 .ipnia-page [class*="bg-[#07111f]"],
 .ipnia-page [class*="bg-[#0a1628]"],
