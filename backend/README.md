@@ -588,7 +588,7 @@ The automation defaults to disabled until configured. It cannot promise three su
 
 ## 19. Global Careers and JSearch
 
-Global Careers searches OpenWeb Ninja JSearch through RapidAPI from the IPNIA backend. The API key is server-side only and must never be put in frontend `VITE_*` variables. Requests use RapidAPI's `jsearch.p.rapidapi.com` host and `/search` endpoint. Country and language are explicit query parameters; each enabled country maps to the JSearch ISO country code and supported locale. The frontend requests one result page at a time to preserve plan credits.
+Global Careers searches OpenWeb Ninja JSearch through RapidAPI from the IPNIA backend. The API key is server-side only and must never be put in frontend `VITE_*` variables. Requests use RapidAPI's `jsearch.p.rapidapi.com` host and the vendor's current `/search-v2` cursor endpoint. Country and language are explicit query parameters; each enabled country maps to the JSearch ISO country code and supported locale. The frontend requests one result page at a time to preserve plan credits.
 
 ```ini
 JSEARCH_API_KEY=<RapidAPI key subscribed to JSearch>

@@ -85,10 +85,10 @@ export async function getGlobalCareerCountries() {
   return request<{ countries: GlobalCareerCountry[]; categories: string[] }>("/countries");
 }
 
-export type GlobalCareerSearchParams = { keywords: string; country: string; location?: string; language?: string; cursor?: string; num_pages?: number; date_posted?: string; work_from_home?: boolean; employment_types?: string[]; job_requirements?: string[]; radius?: number; exclude_job_publishers?: string };
+export type GlobalCareerSearchParams = { keywords: string; country: string; location?: string; language?: string; cursor?: string; num_pages?: number; date_posted?: string; work_from_home?: boolean; employment_types?: string[]; job_requirements?: string[]; radius?: number; exclude_job_publishers?: string; fields?: string };
 export async function searchGlobalCareers(params: GlobalCareerSearchParams) {
   const query = new URLSearchParams({ keywords: params.keywords, country: params.country, num_pages: String(params.num_pages || 1) });
-  for (const key of ["location", "language", "cursor", "date_posted", "exclude_job_publishers"] as const) if (params[key]) query.set(key, params[key]!);
+  for (const key of ["location", "language", "cursor", "date_posted", "exclude_job_publishers", "fields"] as const) if (params[key]) query.set(key, params[key]!);
   if (params.work_from_home) query.set("work_from_home", "true");
   if (params.radius) query.set("radius", String(params.radius));
   if (params.employment_types?.length) query.set("employment_types", params.employment_types.join(","));

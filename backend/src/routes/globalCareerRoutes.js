@@ -29,9 +29,12 @@ router.get("/search", searchLimiter, optionalAuth, async (req, res) => {
   if (employmentTypes === null || jobRequirements === null) return res.status(400).json({ success: false, message: "One or more job filters are invalid." });
   const cursor = req.query.cursor == null ? undefined : String(req.query.cursor); if (cursor && cursor.length > 4000) return res.status(400).json({ success: false, message: "The page cursor is invalid." });
   const exclude = String(req.query.exclude_job_publishers || "").trim(); if (exclude.length > 1000) return res.status(400).json({ success: false, message: "Publisher exclusions are too long." });
+  const fields = req.query.fields == null ? undefined : String(req.query.fields).trim();
+  const allowedFields = new Set(DEFAULT_FIELDS.split(","));
+  if (fields && (fields.length > 2000 || fields.split(",").some((field) => !allowedFields.has(field.trim())))) return res.status(400).json({ success: false, message: "One or more requested JSearch response fields are invalid." });
   try {
     const query = `${keywords} jobs${location ? ` in ${location}` : ""}`;
-    const result = await searchJobs({ query, country: countryCode, location: location || undefined, language, num_pages: numPages, cursor, date_posted: datePosted, work_from_home: req.query.work_from_home === "true", employment_types: employmentTypes, job_requirements: jobRequirements, radius, exclude_job_publishers: exclude || undefined, fields: DEFAULT_FIELDS });
+    const result = await searchJobs({ query, country: countryCode, location: location || undefined, language, num_pages: numPages, cursor, date_posted: datePosted, work_from_home: req.query.work_from_home === "true", employment_types: employmentTypes, job_requirements: jobRequirements, radius, exclude_job_publishers: exclude || undefined, fields });
     if (req.auth?.userId) void GlobalCareerPreference.findOneAndUpdate({ userId: req.auth.userId }, { $setOnInsert: { userId: req.auth.userId, preferredCountries: [], preferredCategories: [] }, $push: { recentSearches: { $each: [{ keywords, country: countryCode, countryName: country.name, location, searchedAt: new Date() }], $position: 0, $slice: 10 } } }, { upsert: true }).catch(() => {});
     return res.json({ success: true, ...result });
   } catch (error) { return sendError(res, error); }

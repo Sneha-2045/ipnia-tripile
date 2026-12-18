@@ -150,6 +150,8 @@ function normalizePayload(payload, country, numPages, usage) {
   if (payload?.status === "ERROR") {
     const errorMessage = String(payload?.error?.message || "").toLowerCase();
     if (/quota|limit|subscription|credit/.test(errorMessage)) throw apiError(429, "JSearch reports that this RapidAPI subscription has reached its request allowance. Please review the plan quota or try again after it resets.");
+    if (/invalid|parameter|country|language|query|field/.test(errorMessage) || Number(payload?.error?.code) === 400) throw apiError(400, "JSearch rejected the search parameters. Check the keyword, country, language, and selected filters.");
+    console.warn("[jsearch] provider returned an error", { code: payload?.error?.code || "unknown", requestId: payload?.request_id || "unavailable" });
     throw apiError(502, "JSearch could not complete this search. Check the query and RapidAPI subscription.");
   }
   const envelope = payload?.data;
@@ -221,15 +223,14 @@ async function searchJobs(input) {
     queryParams.set("query", String(input.query).trim());
     queryParams.set("country", country.code.toLowerCase());
     queryParams.set("num_pages", String(numPages));
-    queryParams.set("fields", input.fields || DEFAULT_FIELDS);
-    for (const name of ["cursor", "language", "location", "date_posted", "employment_types", "job_requirements", "radius", "exclude_job_publishers"]) {
+    for (const name of ["cursor", "language", "location", "date_posted", "employment_types", "job_requirements", "radius", "exclude_job_publishers", "fields"]) {
       if (input[name] !== undefined && input[name] !== "") queryParams.set(name, String(input[name]));
     }
     if (input.work_from_home !== undefined) queryParams.set("work_from_home", String(Boolean(input.work_from_home)));
 
     let response;
     try {
-      response = await fetch(`${baseUrl}/search?${queryParams.toString()}`, {
+      response = await fetch(`${baseUrl}/search-v2?${queryParams.toString()}`, {
         method: "GET",
         headers: { "x-rapidapi-key": apiKey, "x-rapidapi-host": host, Accept: "application/json" },
         signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
@@ -242,7 +243,11 @@ async function searchJobs(input) {
     if (response.status === 401 || response.status === 403) throw apiError(503, "RapidAPI rejected the JSearch credentials or subscription. Check the JSEARCH_API_KEY and JSearch plan on RapidAPI.");
     if (response.status === 402 || response.status === 429) throw apiError(429, "The JSearch RapidAPI plan has reached a request or rate limit. Please try again after the quota resets.");
     if (response.status === 400) throw apiError(400, "JSearch rejected one or more search parameters. Check the country, language, and filters.");
-    if (!response.ok) throw apiError(502, "JSearch returned an error. Please try again later.");
+    if (!response.ok) {
+      console.warn("[jsearch] upstream HTTP error", { status: response.status });
+      if (response.status === 404) throw apiError(502, "The JSearch endpoint was not found for this RapidAPI integration. Check the JSearch endpoint and backend deployment version.");
+      throw apiError(502, `JSearch returned an upstream error (HTTP ${response.status}). Please try again later.`);
+    }
 
     let payload;
     try { payload = await response.json(); }
