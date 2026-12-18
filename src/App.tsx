@@ -28,6 +28,7 @@ import ThankYou from "./pages/ThankYou";
 import AboutUs from "./pages/AboutUs";
 import ContactUs from "./pages/ContactUs";
 import Careers from "./pages/Careers";
+import GlobalCareers from "./pages/GlobalCareers";
 import Pricing from "./pages/Pricing";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import RefundPolicy from "./pages/RefundPolicy";
@@ -150,6 +151,8 @@ const App = () => (
               <Route path="/careers" element={<Careers />} />
               <Route path="/careers/admin" element={<Careers />} />
               <Route path="/careers/:slug" element={<Careers />} />
+              <Route path="/global-careers" element={<GlobalCareers />} />
+              <Route path="/global-careers/job/:country/:id" element={<GlobalCareers />} />
               <Route path="/pricing" element={<Pricing />} />
               <Route path="/privacy-policy" element={<PrivacyPolicy />} />
               <Route path="/refund-policy" element={<RefundPolicy />} />

@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronDown, Menu, X } from "lucide-react";
+import {
+  BriefcaseBusiness, ChevronDown, Compass, GraduationCap, Hotel, Info,
+  Landmark, Map, Menu, MessageCircle, Network, Plane, Tag, UserRound,
+  Users, Wallet, X,
+  Briefcase,
+} from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -22,16 +27,17 @@ const businessLinks = [
 ];
 
 const navLinks = [
-  { label: "Flights", href: "/" },
-  { label: "Hotels", href: "/hotels/search" },
-  { label: "Travel Ecosystem", href: "/travel-ecosystem" },
-  { label: "Education Travel", href: "/education-travel" },
-  { label: "Experience Travel", href: "/experience-travel" },
-  { label: "Pilgrim Travel", href: "/pilgrim-travel" },
-  { label: "Forex", href: "/forex" },
-  { label: "About IPNIA", href: "/about" },
-  { label: "Careers", href: "/careers" },
-  { label: "Contact", href: "/contact" },
+  { label: "Flights", href: "/", icon: Plane },
+  { label: "Hotels", href: "/hotels/search", icon: Hotel },
+  { label: "Travel Ecosystem", href: "/travel-ecosystem", icon: Network },
+  { label: "Education Travel", href: "/education-travel", icon: GraduationCap },
+  { label: "Experience Travel", href: "/experience-travel", icon: Compass },
+  { label: "Pilgrim Travel", href: "/pilgrim-travel", icon: Landmark },
+  { label: "Forex", href: "/forex", icon: Wallet },
+  { label: "About IPNIA", href: "/about", icon: Info },
+  { label: "Careers", href: "/careers", icon: Users },
+  { label: "Global Careers", href: "/global-careers", icon: Briefcase },
+  { label: "Contact", href: "/contact", icon: MessageCircle },
 ];
 
 export function SiteNav() {
@@ -54,10 +60,11 @@ export function SiteNav() {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
-                className={`ipnia-nav-link inline-flex items-center gap-1 ${
+                className={`ipnia-nav-link group inline-flex items-center gap-1 ${
                   isActive("/business-travel") ? "ipnia-nav-link-active" : ""
                 }`}
               >
+                <BriefcaseBusiness aria-hidden="true" className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5" strokeWidth={1.8} />
                 Business Travel
                 <ChevronDown className="h-3.5 w-3.5 opacity-70" />
               </button>
@@ -67,7 +74,7 @@ export function SiteNav() {
               className="w-60 rounded-xl border-slate-200 bg-white p-1.5 text-[#18324b] shadow-travel backdrop-blur-xl"
             >
               <DropdownMenuItem asChild className="rounded-lg focus:bg-amber-50 focus:text-[#805d12]">
-                <Link to="/business-travel">Overview</Link>
+                <Link to="/business-travel" className="flex items-center gap-2"><BriefcaseBusiness aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.8} />Overview</Link>
               </DropdownMenuItem>
               {businessLinks.map((item) => (
                 <DropdownMenuItem
@@ -75,7 +82,7 @@ export function SiteNav() {
                   asChild
                   className="rounded-lg focus:bg-amber-50 focus:text-[#805d12]"
                 >
-                  <Link to={item.href}>{item.label}</Link>
+                  <Link to={item.href} className="flex items-center gap-2"><BriefcaseBusiness aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.8} />{item.label}</Link>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -85,8 +92,9 @@ export function SiteNav() {
             <Link
               key={link.href}
               to={link.href}
-              className={`ipnia-nav-link ${isActive(link.href) ? "ipnia-nav-link-active" : ""}`}
+              className={`ipnia-nav-link group inline-flex items-center gap-1.5 ${isActive(link.href) ? "ipnia-nav-link-active" : ""}`}
             >
+              <link.icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5" strokeWidth={1.8} />
               {link.label}
             </Link>
           ))}
@@ -96,21 +104,23 @@ export function SiteNav() {
           {!loading && !user && (
             <Link
               to="/login"
-              className="text-sm font-medium text-white/65 transition-colors hover:text-white"
+              className="group inline-flex items-center gap-1.5 text-sm font-medium text-[#203950] transition-colors hover:text-sky-700"
             >
+              <UserRound aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
               Sign In
             </Link>
           )}
           {!loading && user && (
             <button
               onClick={() => signOut()}
-              className="text-sm font-medium text-white/65 transition-colors hover:text-white"
+              className="group inline-flex items-center gap-1.5 text-sm font-medium text-[#203950] transition-colors hover:text-sky-700"
             >
+              <UserRound aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
               Sign Out
             </button>
           )}
           <Button asChild className="ipnia-btn-gold rounded-full px-5">
-              <Link to="/plan-journey">Plan Your Journey</Link>
+              <Link to="/plan-journey" className="inline-flex items-center gap-2"><Map aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />Plan Your Journey</Link>
           </Button>
         </div>
 
@@ -126,29 +136,29 @@ export function SiteNav() {
       {open && (
         <div className="animate-fade-up border-t border-slate-200 bg-white px-4 py-4 backdrop-blur-xl lg:hidden">
           <button
-            className="flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm font-semibold text-[#e2b552]"
+            className="group flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm font-semibold text-[#17324d] transition-colors hover:bg-slate-100 hover:text-sky-700"
             onClick={() => setBizOpen((v) => !v)}
           >
-            Business Travel
+            <span className="inline-flex items-center gap-3"><BriefcaseBusiness aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />Business Travel</span>
             <ChevronDown className={`h-4 w-4 transition-transform ${bizOpen ? "rotate-180" : ""}`} />
           </button>
           {bizOpen && (
             <div className="mb-2 ml-3 space-y-1 border-l border-[#e2b552]/30 pl-3">
               <Link
                 to="/business-travel"
-                className="block rounded-lg py-2.5 text-sm text-white/80"
+                className="flex items-center gap-2 rounded-lg py-2.5 text-sm text-[#30465d] transition-colors hover:text-sky-700"
                 onClick={() => setOpen(false)}
               >
-                Overview
+                <BriefcaseBusiness aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.8} />Overview
               </Link>
               {businessLinks.map((item) => (
                 <Link
                   key={item.href}
                   to={item.href}
-                  className="block rounded-lg py-2.5 text-sm text-white/80"
+                  className="flex items-center gap-2 rounded-lg py-2.5 text-sm text-[#30465d] transition-colors hover:text-sky-700"
                   onClick={() => setOpen(false)}
                 >
-                  {item.label}
+                  <BriefcaseBusiness aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.8} />{item.label}
                 </Link>
               ))}
             </div>
@@ -157,9 +167,10 @@ export function SiteNav() {
             <Link
               key={link.href}
               to={link.href}
-              className="block rounded-xl px-3 py-3 text-sm font-medium text-[#30465d] hover:bg-slate-100"
+              className="group flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-[#30465d] transition-colors hover:bg-slate-100 hover:text-sky-700"
               onClick={() => setOpen(false)}
             >
+              <link.icon aria-hidden="true" className="h-4 w-4 shrink-0 transition-colors group-hover:text-sky-700" strokeWidth={1.8} />
               {link.label}
             </Link>
           ))}
@@ -167,14 +178,15 @@ export function SiteNav() {
             {!loading && !user && (
               <Link
                 to="/login"
-                className="px-3 py-2 text-sm text-slate-600"
+                className="group flex items-center gap-3 px-3 py-2 text-sm text-slate-600 transition-colors hover:text-sky-700"
                 onClick={() => setOpen(false)}
               >
-                Sign In
+                <UserRound aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />Sign In
               </Link>
             )}
             <Button asChild className="ipnia-btn-gold w-full rounded-full">
-              <Link to="/plan-journey" onClick={() => setOpen(false)}>
+              <Link to="/plan-journey" className="inline-flex items-center justify-center gap-2" onClick={() => setOpen(false)}>
+                <Map aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
                 Plan Your Journey
               </Link>
             </Button>

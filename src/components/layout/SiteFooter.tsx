@@ -17,6 +17,7 @@ const segments = [
   { label: "Experience Travel", href: "/experience-travel" },
   { label: "Pilgrim Travel", href: "/pilgrim-travel" },
   { label: "Forex", href: "/forex" },
+  { label: "Global Careers", href: "/global-careers" },
 ];
 
 const socials = [

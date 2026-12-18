@@ -221,8 +221,8 @@ export function BookingSearchCard({ defaultMode = "flights", flightOnly = false,
           onClick={() => setMode("flights")}
           className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition-all duration-200 ${
             mode === "flights"
-              ? "bg-[#e2b552] text-[#0a1628] shadow-gold"
-              : "border border-slate-300 bg-slate-100 text-slate-700 hover:border-amber-500/50 hover:bg-amber-50"
+              ? "bg-sky-600 text-white shadow-md shadow-sky-900/15"
+              : "border border-slate-300 bg-slate-100 text-slate-700 hover:border-sky-500/50 hover:bg-sky-50"
           }`}
         >
           <Plane className="h-4 w-4" /> Flights

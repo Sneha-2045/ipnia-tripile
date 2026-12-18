@@ -33,6 +33,7 @@ const STATIC_INDEXABLE: { path: string; group: SitemapUrl["group"]; priority: nu
   { path: "/destinations", group: "destinations", priority: 0.85 },
   { path: "/deals", group: "deals", priority: 0.75 },
   { path: "/blog", group: "blog", priority: 0.75 },
+  { path: "/global-careers", group: "pages", priority: 0.7 },
   { path: "/blog/how-to-find-cheap-flights", group: "blog", priority: 0.7 },
   { path: "/blog/best-places-to-travel-in-usa", group: "blog", priority: 0.7 },
   { path: "/blog/how-to-find-cheap-hotels", group: "blog", priority: 0.7 },

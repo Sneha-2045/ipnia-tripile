@@ -36,6 +36,18 @@ function requireAuth(req, res, next) {
 
 module.exports = {
   requireAuth,
+  optionalAuth(req, res, next) {
+    const header = String(req.headers.authorization || "");
+    const match = header.match(/^Bearer\s+(.+)$/i);
+    if (!match) return next();
+    try {
+      const payload = verifyAuthToken(match[1].trim());
+      if (payload?.sub) req.auth = { userId: String(payload.sub), email: payload.email || null };
+      return next();
+    } catch {
+      return res.status(401).json({ success: false, message: "Session expired. Please sign in again." });
+    }
+  },
   async requireRecruiter(req, res, next) {
     try {
       const header = String(req.headers.authorization || "");

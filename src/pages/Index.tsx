@@ -9,8 +9,11 @@ import {
   ShieldCheck,
   Star,
   Wallet,
+  Hotel,
+  BadgePercent,
 } from "lucide-react";
 import { BookingNav } from "@/components/layout/BookingNav";
+import { HomeInformationFooter } from "@/components/layout/HomeInformationFooter";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { BookingSearchCard } from "@/components/booking/BookingSearchCard";
 import SEO from "@/components/SEO";
@@ -23,12 +26,12 @@ import { plusDaysISO } from "@/lib/lastFlightSearch";
 import { CheapestFlightDealCards } from "@/components/flights/CheapestFlightDealCards";
 
 const destinations = [
-  { name: "New Delhi", image: "/assets/destinations/dest-delhi.jpg", code: "DEL" },
-  { name: "Mumbai", image: "/assets/destinations/dest-mumbai.jpg", code: "BOM" },
-  { name: "Dubai", image: "/assets/destinations/dest-dubai.jpg", code: "DXB" },
-  { name: "London", image: "/assets/destinations/dest-london.jpg", code: "LHR" },
-  { name: "Singapore", image: "/assets/destinations/dest-singapore.jpg", code: "SIN" },
-  { name: "New York", image: "/assets/destinations/dest-newyork.jpg", code: "JFK" },
+  { name: "New Delhi", image: "/assets/destinations/dest-delhi.jpg", code: "DEL", description: "India's capital and a gateway to the north." },
+  { name: "Mumbai", image: "/assets/destinations/dest-mumbai.jpg", code: "BOM", description: "A vibrant coastal city and business hub." },
+  { name: "Dubai", image: "/assets/destinations/dest-dubai.jpg", code: "DXB", description: "A lively stop for city breaks and international journeys." },
+  { name: "London", image: "/assets/destinations/dest-london.jpg", code: "LHR", description: "A classic city break with global connections." },
+  { name: "Singapore", image: "/assets/destinations/dest-singapore.jpg", code: "SIN", description: "A garden city with culture around every corner." },
+  { name: "New York", image: "/assets/destinations/dest-newyork.jpg", code: "JFK", description: "A world city for culture, food and discovery." },
 ];
 
 const cityImage: Record<string, string> = {
@@ -55,7 +58,7 @@ const verticals = [
     title: "Business Travel",
     href: "/business-travel",
     icon: Briefcase,
-    text: "China tours, Canton Fair & sourcing.",
+    text: "Thoughtful support for corporate travel and business delegations.",
     image: "/assets/destinations/dest-singapore.jpg",
   },
   {
@@ -78,13 +81,6 @@ const verticals = [
     icon: Landmark,
     text: "Journeys of faith and devotion.",
     image: "/assets/destinations/dest-delhi.jpg",
-  },
-  {
-    title: "Forex",
-    href: "/forex",
-    icon: Wallet,
-    text: "Travel money made simple.",
-    image: "/assets/destinations/dest-mumbai.jpg",
   },
 ];
 
@@ -123,32 +119,32 @@ const Index = () => {
 
       <BookingNav />
 
-      <section id="booking" className="relative min-h-[92vh] overflow-hidden pt-[4.25rem]">
+      <section id="booking" className="relative overflow-hidden pb-16 md:pb-24">
         <div className="absolute inset-0">
           <img
             src="/assets/destinations/hero-travel.jpg"
             alt="Your journey starts with IPNIA"
             className="ken-burns h-full w-full object-cover object-center"
           />
-          <div className="absolute inset-0 bg-gradient-to-br from-white/86 via-white/66 to-[#edf3f8]/38" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(226,181,82,0.10),transparent_55%)]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#07172a]/85 via-[#0d2742]/55 to-[#102c46]/20" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(226,181,82,0.18),transparent_55%)]" />
           <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#f4f7fb] to-transparent" />
         </div>
 
-        <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.95fr_1.15fr] lg:items-center lg:gap-12 lg:px-8 lg:py-24">
-          <div className="fade-in-up">
-            <p className="ipnia-eyebrow">Flights · Hotels · Travel Services</p>
-            <h1 className="mt-5 font-heading text-5xl font-bold leading-[1.05] text-[#17324d] md:text-6xl lg:text-7xl">
-              Your Journey Starts Here.
+        <div className="relative mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
+          <div className="grid gap-8 pb-8 lg:grid-cols-[.78fr_1.22fr] lg:items-center lg:gap-10 lg:pb-14">
+          <div className="fade-in-up py-4 lg:py-12">
+            <p className="text-xs font-bold uppercase tracking-[0.28em] text-[#f0ca72]">Flights · Hotels · Forex</p>
+            <h1 className="mt-5 max-w-xl font-heading text-5xl font-bold leading-[1.04] text-white md:text-6xl lg:text-7xl">
+              Your Journey Begins Here
             </h1>
-            <p className="mt-5 max-w-xl text-lg text-[#324b65] md:text-xl">
-              Flights, hotels and travel services — all in one place.
+            <p className="mt-5 max-w-xl text-xl font-medium text-white/90 md:text-2xl">
+              Your Journey. Our Priority.
             </p>
-            <p className="mt-4 max-w-lg text-sm leading-relaxed text-[#40566e] md:text-base">
-              Book with IPNIA and unlock business, education, experience, pilgrimage and forex
-              support whenever you need it.
+            <p className="mt-4 max-w-lg text-sm leading-relaxed text-white/75 md:text-base">
+              Book flights and hotels, and get support for every kind of journey through IPNIA's travel ecosystem.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3 text-xs text-[#30465d]">
+            <div className="mt-8 flex flex-wrap gap-3 text-xs text-white/90">
               {[
                 "Domestic & international",
                 "Secure checkout",
@@ -156,7 +152,7 @@ const Index = () => {
               ].map((chip) => (
                 <span
                   key={chip}
-                  className="rounded-full border border-white/70 bg-white/75 px-3 py-1.5 shadow-sm backdrop-blur transition hover:border-[#f0ca72]/60 hover:text-[#805d12]"
+                  className="rounded-full border border-white/25 bg-white/10 px-3 py-1.5 shadow-sm backdrop-blur transition hover:border-[#f0ca72]/60 hover:text-[#f0ca72]"
                 >
                   {chip}
                 </span>
@@ -166,9 +162,19 @@ const Index = () => {
           <div className="fade-in-up stagger-2">
             <BookingSearchCard />
           </div>
+          </div>
         </div>
       </section>
 
+      <section className="ipnia-section py-12 md:py-16">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div><p className="ipnia-eyebrow">Offers</p><h2 className="mt-2 font-heading text-4xl font-bold text-[#17324d]">Find a journey worth taking</h2><p className="mt-2 text-[#5b6f83]">Explore current flight fares, hotel search and forex support.</p></div>
+          <Link to="/deals" className="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 hover:text-sky-900">View all deals <ArrowRight className="h-4 w-4" /></Link>
+        </div>
+        <div className="mb-7 flex flex-wrap gap-2" aria-label="Offer categories">
+          {[{ label: "All Offers", href: "/deals", icon: BadgePercent }, { label: "Flights", href: "/deals#cheapest-flights", icon: Plane }, { label: "Hotels", href: "/hotels/search", icon: Hotel }, { label: "Forex", href: "/forex", icon: Wallet }].map(({ label, href, icon: Icon }, index) => <Link key={label} to={href} className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition hover:-translate-y-0.5 ${index === 0 ? "border-sky-600 bg-sky-600 text-white" : "border-slate-200 bg-white text-[#38536c] hover:border-sky-300"}`}><Icon className="h-4 w-4" />{label}</Link>)}
+        </div>
+      </section>
       <CheapestFlightDealCards compact />
 
       <TourPackagesSection />
@@ -204,7 +210,7 @@ const Index = () => {
           <h2 className="mt-3 font-heading text-4xl font-bold text-white md:text-5xl">
             Popular Destinations
           </h2>
-          <p className="mt-3 ipnia-subcopy">Quick-start flight searches to cities travelers love.</p>
+          <p className="mt-3 ipnia-subcopy">Explore destinations available through IPNIA flight search.</p>
         </div>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {destinations.map((city) => (
@@ -224,9 +230,8 @@ const Index = () => {
               <div className="absolute inset-x-0 bottom-0 flex items-end justify-between p-5">
                 <div>
                   <p className="font-heading text-2xl font-bold text-white md:text-3xl">{city.name}</p>
-                  <p className="mt-1 text-xs text-white/80 opacity-0 transition group-hover:opacity-100">
-                    Search flights from Delhi
-                  </p>
+                  <p className="mt-1 max-w-xs text-xs text-white/80">{city.description}</p>
+                  <span className="mt-3 inline-flex items-center text-xs font-semibold text-[#e2b552]">Explore Now <ArrowRight className="ml-1 h-3.5 w-3.5 transition group-hover:translate-x-1" /></span>
                 </div>
                 <span className="translate-y-2 rounded-full bg-[#e2b552] px-2.5 py-1 text-[11px] font-bold text-[#0a1628] opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
                   {city.code}
@@ -390,6 +395,7 @@ const Index = () => {
         </div>
       </section>
 
+      <HomeInformationFooter />
       <SiteFooter />
       <StickyCTA label="Plan Your Journey" to="/plan-journey" />
     </div>

@@ -9,6 +9,7 @@ const authRoutes = require("./routes/authRoutes");
 const itineraryRoutes = require("./routes/itineraryRoutes");
 const careerRoutes = require("./routes/careerRoutes");
 const blogRoutes = require("./routes/blogRoutes");
+const globalCareerRoutes = require("./routes/globalCareerRoutes");
 const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
 
 function createApp() {
@@ -38,7 +39,7 @@ function createApp() {
         if (allowedOrigins.includes(origin)) return callback(null, true);
         return callback(new Error(`CORS blocked for origin: ${origin}`));
       },
-      methods: ["GET", "POST", "PATCH", "OPTIONS"],
+      methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization", "x-api-key"],
       credentials: true,
     })
@@ -69,6 +70,7 @@ function createApp() {
   app.use("/api/auth", authRoutes);
   app.use("/api/itineraries", itineraryRoutes);
   app.use("/api/careers", careerRoutes);
+  app.use("/api/global-careers", globalCareerRoutes);
   app.use("/api/blog", blogRoutes);
 
   app.use(notFoundHandler);

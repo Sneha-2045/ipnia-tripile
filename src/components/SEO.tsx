@@ -9,6 +9,7 @@ type SEOProps = {
   image?: string;
   ogType?: "website" | "article";
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  noIndex?: boolean;
 };
 
 const setMetaTag = (name: string, content: string, isProperty = false) => {
@@ -38,7 +39,7 @@ const setCanonical = (url: string) => {
   canonical.setAttribute("href", url);
 };
 
-const SEO = ({ title, description, path, keywords, image, jsonLd, ogType = "website" }: SEOProps) => {
+const SEO = ({ title, description, path, keywords, image, jsonLd, ogType = "website", noIndex = false }: SEOProps) => {
   useEffect(() => {
     const fullTitle = title.includes("IPNIA") ? title : `${title} | IPNIA`;
     const normalizedPath = path.startsWith("/") ? path : `/${path}`;
@@ -52,7 +53,7 @@ const SEO = ({ title, description, path, keywords, image, jsonLd, ogType = "webs
 
     document.title = fullTitle;
     setMetaTag("description", description);
-    setMetaTag("robots", "index, follow");
+    setMetaTag("robots", noIndex ? "noindex, follow" : "index, follow");
     setMetaTag("author", "Ipnia Services Pvt Ltd");
     if (keywords) {
       setMetaTag("keywords", keywords);
@@ -89,7 +90,7 @@ const SEO = ({ title, description, path, keywords, image, jsonLd, ogType = "webs
       const existing = document.getElementById(scriptId);
       if (existing) existing.remove();
     };
-  }, [title, description, path, keywords, image, jsonLd, ogType]);
+  }, [title, description, path, keywords, image, jsonLd, ogType, noIndex]);
 
   return null;
 };

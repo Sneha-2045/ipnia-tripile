@@ -43,7 +43,7 @@ export const popularAirports = airports.filter((a) =>
 
 export function searchAirports(query: string): Airport[] {
   const q = query.trim().toLowerCase();
-  if (!q) return popularAirports;
+  if (!q) return airports;
   return airports.filter(
     (a) =>
       a.code.toLowerCase().includes(q) ||

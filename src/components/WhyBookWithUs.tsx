@@ -1,25 +1,35 @@
-import { CreditCard, Headphones, Handshake, MonitorSmartphone } from "lucide-react";
+import { Headphones, BriefcaseBusiness, GraduationCap, MonitorSmartphone, ShieldCheck, Sparkles } from "lucide-react";
 
 const benefits = [
   {
-    icon: CreditCard,
-    title: "Secured Payment",
-    text: "Book your air tickets with secure payment gateways, ensuring data safety.",
+    icon: MonitorSmartphone,
+    title: "Seamless Travel Booking",
+    text: "Book flights and hotels through IPNIA's connected search experience.",
   },
   {
-    icon: MonitorSmartphone,
-    title: "Easy Booking",
-    text: "We offer easy and convenient flight bookings with attractive offers.",
+    icon: Sparkles,
+    title: "Personalized Travel Solutions",
+    text: "Get travel options shaped around your plans and preferences.",
+  },
+  {
+    icon: BriefcaseBusiness,
+    title: "Business and Corporate Travel",
+    text: "Support for business tours, delegations and sourcing journeys.",
+  },
+  {
+    icon: GraduationCap,
+    title: "Education Travel Solutions",
+    text: "Travel experiences that help learning continue beyond the classroom.",
   },
   {
     icon: Headphones,
-    title: "24/7 Support",
-    text: "Get assistance 24/7 on any kind of travel related query. We are happy to assist you.",
+    title: "Trusted Travel Assistance",
+    text: "Get help from the IPNIA team as you plan and manage your journey.",
   },
   {
-    icon: Handshake,
-    title: "Exciting Deals",
-    text: "Enjoy exciting deals on flights, hotels, buses and tour packages.",
+    icon: ShieldCheck,
+    title: "Secure Booking Experience",
+    text: "Book with secure payment gateways and protected checkout flows.",
   },
 ];
 
@@ -39,10 +49,10 @@ export function WhyBookWithUs() {
         <div className="mx-auto max-w-2xl text-center">
           <p className="ipnia-eyebrow">Why IPNIA</p>
           <h2 className="mt-3 font-heading text-4xl font-bold text-white md:text-5xl">
-            Why Book with Us?
+            Why Choose IPNIA?
           </h2>
         </div>
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {benefits.map((item) => (
             <div
               key={item.title}

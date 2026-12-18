@@ -583,3 +583,30 @@ Never put the Ollama URL or token in a `VITE_*` variable. In production the back
 - On the Vercel frontend, `/sitemaps/sitemap-blog-live.xml` proxies to the database-backed sitemap and is listed in the sitemap index. The deployment must apply `vercel.json` rewrites for this runtime sitemap route.
 
 The automation defaults to disabled until configured. It cannot promise three successful publications during Ollama or database outages; it logs failures and never publishes incomplete output to meet the count.
+
+---
+
+## 19. Global Careers and Jooble
+
+Global Careers searches Jooble through the IPNIA backend. Configure the single key in the backend environment only; never add it to frontend `VITE_*` variables. Each Jooble country has its own regional host and the key is sent in the URL path as `POST https://{regional-host}/api/{key}`. Jooble documents a key as specific to the country domain that issued it: a key from `jooble.org` is for US listings, while other markets normally require a key issued by the matching regional domain. The application attempts the selected regional host with the configured key; if Jooble returns 403, that market is reported as unauthorized and is not silently redirected to another country's data.
+
+```text
+JOOBLE_API_KEY=<single Jooble key>
+JOOBLE_DAILY_LIMIT=90
+```
+
+`JOOBLE_DAILY_LIMIT` is shared globally across all users, countries, and backend instances using the existing MongoDB database, and is capped at 90. Search results are stored in MongoDB for five minutes as fresh results and up to 24 hours as fallback cache, so identical searches work across instances and cached results can be served when the daily quota is exhausted. A regional 403 response is remembered centrally for 24 hours for that key fingerprint, avoiding repeat requests for a market Jooble did not authorize. Provider requests time out after 12 seconds, and API keys are never returned to clients. Search routes validate inputs and use rate limits. Jooble provides job snippets and original listing links in search results, but no separate public REST detail endpoint is used here; detail pages display the returned excerpt and send applicants to the Jooble listing. Job alerts currently save search criteria in the user's IPNIA account; they do not send email notifications.
+
+API routes are mounted at `/api/global-careers`:
+
+- `GET /countries` reports supported regions and whether each server key is configured.
+- `GET /search?keywords=...&country=US&location=...&page=1&salary=...` searches the selected region.
+- `GET /job/:country/:id` returns a recently searched result, or a saved snapshot for its owner.
+- Authenticated users can manage `/saved`, `/alerts`, and `/preferences` using GET/POST/DELETE or GET/PUT as appropriate.
+
+Saved jobs, search preferences, recent searches and saved alert criteria use the existing MongoDB and JWT authentication setup.
+
+### Deployment environment variables
+
+- **Render backend:** set `JOOBLE_API_KEY` and `JOOBLE_DAILY_LIMIT=90`. Keep the existing `GEMINI_API_KEY` unchanged for the server-side travel planner. Do not set any country-specific Jooble variables.
+- **Vercel frontend:** no Jooble key or Jooble quota variable is required. Keep `VITE_API_URL` pointing to the Render API. The existing chatbot separately reads `VITE_GEMINI_API_KEY`; this update leaves that integration unchanged. The trip planner uses `GEMINI_API_KEY` on Render.

@@ -14,6 +14,13 @@ async function start() {
 
     await connectDatabase(process.env.MONGODB_URI);
 
+    // Quota and cache expiration must work the same way on every backend instance.
+    await Promise.all([
+      require("./models/JoobleDailyUsage").createIndexes(),
+      require("./models/JoobleSearchCache").createIndexes(),
+      require("./models/JoobleRegionAccess").createIndexes(),
+    ]);
+
     // Validate Cashfree config early (throws if missing)
     require("./config/cashfree").getCashfreeConfig();
 
