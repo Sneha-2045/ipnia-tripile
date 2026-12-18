@@ -71,3 +71,19 @@ Yes, you can!
 To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
 
 Read more here: [Setting up a custom domain](https://docs.lovable.dev/tips-tricks/custom-domain#step-by-step-guide)
+
+## Global Careers job search (JSearch / RapidAPI)
+
+Global Careers searches are proxied by the IPNIA backend through OpenWeb Ninja JSearch on RapidAPI. Configure these variables on the **Render backend** only:
+
+```ini
+JSEARCH_API_KEY=<RapidAPI key subscribed to JSearch>
+JSEARCH_API_HOST=jsearch.p.rapidapi.com
+JSEARCH_API_BASE_URL=https://jsearch.p.rapidapi.com
+JSEARCH_MONTHLY_CREDIT_LIMIT=200
+JSEARCH_BILLING_CYCLE_START_DAY=1
+```
+
+Set the monthly credit limit to the plan allowance you purchased (200 is the Basic-plan default) and set the cycle start day to match the RapidAPI subscription billing period. Results are cached in MongoDB; the shared credit guard counts pages requested across all users and backend instances. Search pagination uses JSearch cursors. Do not add `JSEARCH_API_KEY` to Vercel or any `VITE_*` variable. Vercel needs the existing `VITE_API_URL` pointing to the Render API; retain all other existing provider variables on the backend where their integrations already run. The backend `.env.example` is the source for local configuration.
+
+JSearch provider documentation: [API docs](https://www.openwebninja.com/api/jsearch/docs) and [RapidAPI listing](https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch).

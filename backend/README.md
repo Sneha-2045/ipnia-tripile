@@ -586,21 +586,24 @@ The automation defaults to disabled until configured. It cannot promise three su
 
 ---
 
-## 19. Global Careers and Jooble
+## 19. Global Careers and JSearch
 
-Global Careers searches Jooble through the IPNIA backend. Configure the single key in the backend environment only; never add it to frontend `VITE_*` variables. Each Jooble country has its own regional host and the key is sent in the URL path as `POST https://{regional-host}/api/{key}`. Jooble documents a key as specific to the country domain that issued it: a key from `jooble.org` is for US listings, while other markets normally require a key issued by the matching regional domain. The application attempts the selected regional host with the configured key; if Jooble returns 403, that market is reported as unauthorized and is not silently redirected to another country's data.
+Global Careers searches OpenWeb Ninja JSearch through RapidAPI from the IPNIA backend. The API key is server-side only and must never be put in frontend `VITE_*` variables. Requests use RapidAPI's `jsearch.p.rapidapi.com` host and `/search` endpoint. Country and language are explicit query parameters; each enabled country maps to the JSearch ISO country code and supported locale. The frontend requests one result page at a time to preserve plan credits.
 
-```text
-JOOBLE_API_KEY=<single Jooble key>
-JOOBLE_DAILY_LIMIT=90
+```ini
+JSEARCH_API_KEY=<RapidAPI key subscribed to JSearch>
+JSEARCH_API_HOST=jsearch.p.rapidapi.com
+JSEARCH_API_BASE_URL=https://jsearch.p.rapidapi.com
+JSEARCH_MONTHLY_CREDIT_LIMIT=200
+JSEARCH_BILLING_CYCLE_START_DAY=1
 ```
 
-`JOOBLE_DAILY_LIMIT` is shared globally across all users, countries, and backend instances using the existing MongoDB database, and is capped at 90. Search results are stored in MongoDB for five minutes as fresh results and up to 24 hours as fallback cache, so identical searches work across instances and cached results can be served when the daily quota is exhausted. A regional 403 response is remembered centrally for 24 hours for that key fingerprint, avoiding repeat requests for a market Jooble did not authorize. Provider requests time out after 12 seconds, and API keys are never returned to clients. Search routes validate inputs and use rate limits. Jooble provides job snippets and original listing links in search results, but no separate public REST detail endpoint is used here; detail pages display the returned excerpt and send applicants to the Jooble listing. Job alerts currently save search criteria in the user's IPNIA account; they do not send email notifications.
+The monthly counter and search cache are persisted in MongoDB and shared across users, countries, and backend instances. The default configured cap is 200 request credits per monthly cycle; set it to or below the subscribed plan allowance and align the cycle start day with the RapidAPI billing cycle. Page count is limited to 20; a request for multiple result pages reserves the matching number of credits. Search responses are cached for five minutes, with a 24-hour stale fallback. If IPNIA's cap or RapidAPI's quota/rate limit is reached, the backend serves cached results when present and gives a friendly notice. The key is never returned to clients. Search inputs are validated and rate-limited. Job alerts save criteria only; they do not send email notifications.
 
 API routes are mounted at `/api/global-careers`:
 
-- `GET /countries` reports supported regions and whether each server key is configured.
-- `GET /search?keywords=...&country=US&location=...&page=1&salary=...` searches the selected region.
+- `GET /countries` reports supported countries, languages, and whether the server integration is configured.
+- `GET /search?keywords=...&country=IN&location=...&num_pages=1&cursor=...` searches with supported JSearch filters (`language`, `date_posted`, `work_from_home`, `employment_types`, `job_requirements`, `radius`, and `exclude_job_publishers`).
 - `GET /job/:country/:id` returns a recently searched result, or a saved snapshot for its owner.
 - Authenticated users can manage `/saved`, `/alerts`, and `/preferences` using GET/POST/DELETE or GET/PUT as appropriate.
 
@@ -608,5 +611,5 @@ Saved jobs, search preferences, recent searches and saved alert criteria use the
 
 ### Deployment environment variables
 
-- **Render backend:** set `JOOBLE_API_KEY` and `JOOBLE_DAILY_LIMIT=90`. Keep the existing `GEMINI_API_KEY` unchanged for the server-side travel planner. Do not set any country-specific Jooble variables.
-- **Vercel frontend:** no Jooble key or Jooble quota variable is required. Keep `VITE_API_URL` pointing to the Render API. The existing chatbot separately reads `VITE_GEMINI_API_KEY`; this update leaves that integration unchanged. The trip planner uses `GEMINI_API_KEY` on Render.
+- **Render backend:** set `JSEARCH_API_KEY`, `JSEARCH_API_HOST=jsearch.p.rapidapi.com`, `JSEARCH_API_BASE_URL=https://jsearch.p.rapidapi.com`, `JSEARCH_MONTHLY_CREDIT_LIMIT` and `JSEARCH_BILLING_CYCLE_START_DAY`. Set the monthly limit and cycle date to match your RapidAPI subscription. Keep the existing `GEMINI_API_KEY` unchanged for the server-side travel planner.
+- **Vercel frontend:** no JSearch key or quota variables are required. Keep `VITE_API_URL` pointing to the Render API. The existing chatbot's `VITE_GEMINI_API_KEY` and the trip planner's backend `GEMINI_API_KEY` are unchanged.

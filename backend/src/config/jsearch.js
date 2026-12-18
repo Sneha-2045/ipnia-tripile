@@ -1,0 +1,61 @@
+const COUNTRIES = {
+  AE: { name: "United Arab Emirates", defaultLanguage: "en", languages: ["en", "ar"] },
+  AR: { name: "Argentina", defaultLanguage: "es", languages: ["es", "en"] },
+  AT: { name: "Austria", defaultLanguage: "de", languages: ["de", "en"] },
+  AU: { name: "Australia", defaultLanguage: "en", languages: ["en"] },
+  BR: { name: "Brazil", defaultLanguage: "pt", languages: ["pt", "en"] },
+  CA: { name: "Canada", defaultLanguage: "en", languages: ["en", "fr"] },
+  CH: { name: "Switzerland", defaultLanguage: "de", languages: ["de", "fr", "it", "en"] },
+  CL: { name: "Chile", defaultLanguage: "es", languages: ["es", "en"] },
+  CO: { name: "Colombia", defaultLanguage: "es", languages: ["es", "en"] },
+  DE: { name: "Germany", defaultLanguage: "de", languages: ["de", "en"] },
+  DZ: { name: "Algeria", defaultLanguage: "ar", languages: ["ar", "fr"] },
+  EG: { name: "Egypt", defaultLanguage: "ar", languages: ["ar", "en"] },
+  ES: { name: "Spain", defaultLanguage: "es", languages: ["es", "en"] },
+  FR: { name: "France", defaultLanguage: "fr", languages: ["fr", "en"] },
+  GB: { name: "United Kingdom", defaultLanguage: "en", languages: ["en"] },
+  GH: { name: "Ghana", defaultLanguage: "en", languages: ["en"] },
+  GR: { name: "Greece", defaultLanguage: "el", languages: ["el", "en"] },
+  HK: { name: "Hong Kong", defaultLanguage: "zh", languages: ["zh", "en"] },
+  ID: { name: "Indonesia", defaultLanguage: "id", languages: ["id", "en"] },
+  IE: { name: "Ireland", defaultLanguage: "en", languages: ["en"] },
+  IN: { name: "India", defaultLanguage: "en", languages: ["en", "hi"] },
+  IQ: { name: "Iraq", defaultLanguage: "ar", languages: ["ar", "en"] },
+  IT: { name: "Italy", defaultLanguage: "it", languages: ["it", "en"] },
+  JP: { name: "Japan", defaultLanguage: "ja", languages: ["ja", "en"] },
+  KE: { name: "Kenya", defaultLanguage: "en", languages: ["en", "sw"] },
+  MX: { name: "Mexico", defaultLanguage: "es", languages: ["es", "en"] },
+  MY: { name: "Malaysia", defaultLanguage: "en", languages: ["en", "ms"] },
+  NG: { name: "Nigeria", defaultLanguage: "en", languages: ["en"] },
+  NL: { name: "Netherlands", defaultLanguage: "nl", languages: ["nl", "en"] },
+  NZ: { name: "New Zealand", defaultLanguage: "en", languages: ["en"] },
+  OM: { name: "Oman", defaultLanguage: "ar", languages: ["ar", "en"] },
+  PA: { name: "Panama", defaultLanguage: "es", languages: ["es", "en"] },
+  PH: { name: "Philippines", defaultLanguage: "en", languages: ["en", "tl"] },
+  PK: { name: "Pakistan", defaultLanguage: "en", languages: ["en", "ur"] },
+  PT: { name: "Portugal", defaultLanguage: "pt", languages: ["pt", "en"] },
+  QA: { name: "Qatar", defaultLanguage: "ar", languages: ["ar", "en"] },
+  RU: { name: "Russia", defaultLanguage: "ru", languages: ["ru", "en"] },
+  SA: { name: "Saudi Arabia", defaultLanguage: "ar", languages: ["ar", "en"] },
+  SG: { name: "Singapore", defaultLanguage: "en", languages: ["en", "zh"] },
+  SO: { name: "Somalia", defaultLanguage: "so", languages: ["so", "en"] },
+  TH: { name: "Thailand", defaultLanguage: "th", languages: ["th", "en"] },
+  TW: { name: "Taiwan", defaultLanguage: "zh", languages: ["zh", "en"] },
+  US: { name: "United States", defaultLanguage: "en", languages: ["en", "es"] },
+  VN: { name: "Vietnam", defaultLanguage: "vi", languages: ["vi", "en"] },
+  ZA: { name: "South Africa", defaultLanguage: "en", languages: ["en", "af"] },
+};
+
+const DATE_POSTED = ["all", "today", "3days", "week", "month"];
+const EMPLOYMENT_TYPES = ["FULLTIME", "CONTRACTOR", "PARTTIME", "INTERN"];
+const JOB_REQUIREMENTS = ["under_3_years_experience", "more_than_3_years_experience", "no_experience", "no_degree"];
+
+const DEFAULT_FIELDS = [
+  "job_id", "job_title", "employer_name", "employer_logo", "employer_website", "job_publisher", "job_employment_type",
+  "job_employment_types", "job_apply_link", "job_apply_is_direct", "apply_options", "job_description",
+  "job_is_remote", "job_posted_at", "job_posted_at_timestamp", "job_posted_at_datetime_utc", "job_location",
+  "job_city", "job_state", "job_country", "job_salary", "job_salary_string", "job_min_salary", "job_max_salary",
+  "job_salary_period", "job_highlights", "required_experience_years", "education_required", "work_arrangement", "seniority_level",
+].join(",");
+
+module.exports = { COUNTRIES, DATE_POSTED, EMPLOYMENT_TYPES, JOB_REQUIREMENTS, DEFAULT_FIELDS };

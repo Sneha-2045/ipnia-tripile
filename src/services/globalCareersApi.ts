@@ -1,7 +1,7 @@
 import { getApiBase } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/authApi";
 
-export type GlobalCareerCountry = { code: string; name: string; configured: boolean };
+export type GlobalCareerCountry = { code: string; name: string; configured: boolean; languages?: string[]; defaultLanguage?: string };
 export type GlobalCareerJob = {
   id: string;
   title: string;
@@ -15,6 +15,19 @@ export type GlobalCareerJob = {
   updated: string;
   country: string;
   countryName: string;
+  provider?: string;
+  companyLogo?: string;
+  publisher?: string;
+  salaryPeriod?: string;
+  description?: string;
+  remote?: boolean;
+  postedAt?: string;
+  experienceYears?: number | null;
+  education?: string;
+  remote?: boolean;
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  link?: string;
 };
 export type GlobalCareerAlert = {
   _id: string;
@@ -32,8 +45,9 @@ export type GlobalCareerPreferences = {
 };
 export type GlobalCareerSearchResponse = {
   jobs: GlobalCareerJob[];
-  totalCount: number;
-  page: number;
+  cursor: string | null;
+  hasMore: boolean;
+  numPages: number;
   pageSize: number;
   country: string;
   countryName: string;
@@ -71,10 +85,14 @@ export async function getGlobalCareerCountries() {
   return request<{ countries: GlobalCareerCountry[]; categories: string[] }>("/countries");
 }
 
-export async function searchGlobalCareers(params: { keywords: string; country: string; location?: string; page?: number; salary?: number }) {
-  const query = new URLSearchParams({ keywords: params.keywords, country: params.country, page: String(params.page || 1) });
-  if (params.location) query.set("location", params.location);
-  if (params.salary) query.set("salary", String(params.salary));
+export type GlobalCareerSearchParams = { keywords: string; country: string; location?: string; language?: string; cursor?: string; num_pages?: number; date_posted?: string; work_from_home?: boolean; employment_types?: string[]; job_requirements?: string[]; radius?: number; exclude_job_publishers?: string };
+export async function searchGlobalCareers(params: GlobalCareerSearchParams) {
+  const query = new URLSearchParams({ keywords: params.keywords, country: params.country, num_pages: String(params.num_pages || 1) });
+  for (const key of ["location", "language", "cursor", "date_posted", "exclude_job_publishers"] as const) if (params[key]) query.set(key, params[key]!);
+  if (params.work_from_home) query.set("work_from_home", "true");
+  if (params.radius) query.set("radius", String(params.radius));
+  if (params.employment_types?.length) query.set("employment_types", params.employment_types.join(","));
+  if (params.job_requirements?.length) query.set("job_requirements", params.job_requirements.join(","));
   return request<GlobalCareerSearchResponse>(`/search?${query.toString()}`);
 }
 

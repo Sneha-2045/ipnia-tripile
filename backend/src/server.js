@@ -16,9 +16,8 @@ async function start() {
 
     // Quota and cache expiration must work the same way on every backend instance.
     await Promise.all([
-      require("./models/JoobleDailyUsage").createIndexes(),
-      require("./models/JoobleSearchCache").createIndexes(),
-      require("./models/JoobleRegionAccess").createIndexes(),
+      require("./models/JSearchMonthlyUsage").createIndexes(),
+      require("./models/JSearchSearchCache").createIndexes(),
     ]);
 
     // Validate Cashfree config early (throws if missing)

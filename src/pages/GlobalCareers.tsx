@@ -29,6 +29,7 @@ import {
 } from "@/services/globalCareersApi";
 
 const fallbackCountries: GlobalCareerCountry[] = [
+  { code: "IN", name: "India", configured: false },
   { code: "US", name: "United States", configured: false },
   { code: "GB", name: "United Kingdom", configured: false },
   { code: "CA", name: "Canada", configured: false },
@@ -45,24 +46,11 @@ const careerCategories = [
   "Software Development", "Data Science and AI", "Engineering", "Finance and Accounting",
   "Healthcare", "Hospitality", "Marketing", "Business Management",
 ];
-const employmentOptions = ["Full-time", "Part-time", "Contract", "Internship", "Temporary", "Remote"];
-const experienceOptions = ["Entry level", "Freshers", "Experienced"];
+const employmentOptions = ["FULLTIME", "CONTRACTOR", "PARTTIME", "INTERN"];
+const requirementOptions = ["under_3_years_experience", "more_than_3_years_experience", "no_experience", "no_degree"];
 const emptyPreferences: GlobalCareerPreferences = { preferredCountries: [], preferredCategories: [], recentSearches: [] };
 
 type Tab = "search" | "saved" | "alerts" | "preferences";
-
-function matchesExperience(job: GlobalCareerJob, filter: string) {
-  if (filter === "All experience") return true;
-  const text = `${job.title} ${job.snippet}`.toLowerCase();
-  if (filter === "Entry level") return /entry.level|junior|graduate|trainee|early career|0.?\s?years/i.test(text);
-  if (filter === "Freshers") return /fresher|fresh graduate|recent graduate|graduate role|internship|intern/i.test(text);
-  return !/entry.level|junior|graduate|trainee|intern|fresher/i.test(text);
-}
-
-function matchesEmployment(job: GlobalCareerJob, filter: string) {
-  if (filter === "All types") return true;
-  return job.employmentType.toLowerCase().includes(filter.toLowerCase());
-}
 
 function GlobalCareerJobCard({
   job,
@@ -76,6 +64,7 @@ function GlobalCareerJobCard({
   return (
     <article className="rounded-2xl border border-[#d8e3ec] bg-white p-5 shadow-[0_10px_28px_rgba(20,48,75,.06)] transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-[0_16px_36px_rgba(20,48,75,.11)]">
       <div className="flex items-start justify-between gap-3">
+        {job.companyLogo && <img src={job.companyLogo} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl border border-slate-100 bg-white object-contain p-1" />}
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[.15em] text-sky-700">{job.countryName}</p>
           <h3 className="mt-1 font-heading text-xl font-bold leading-snug text-[#17324d]">{job.title}</h3>
@@ -88,12 +77,15 @@ function GlobalCareerJobCard({
         {job.company && <span className="inline-flex items-center gap-1.5"><Building2 className="h-3.5 w-3.5 text-[#9a6d0b]" />{job.company}</span>}
         {job.location && <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-[#9a6d0b]" />{job.location}</span>}
         {job.employmentType && <span className="rounded-full bg-sky-50 px-2.5 py-1 font-medium text-sky-800">{job.employmentType}</span>}
+        {job.remote && <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-800">Remote</span>}
+        {job.experienceYears != null && <span>{job.experienceYears}+ years experience</span>}
+        {job.publisher && <span>{job.publisher}</span>}
       </div>
       {job.salary && <p className="mt-3 text-sm font-semibold text-[#805d12]">{job.salary}</p>}
       {job.snippet && <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-[#52677d]">{job.snippet}</p>}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
         <p className="text-[11px] text-slate-500">
-          {job.updated && !Number.isNaN(Date.parse(job.updated)) ? `Updated ${new Date(job.updated).toLocaleDateString()}` : "Date not provided"}
+          {job.postedAt && !Number.isNaN(Date.parse(job.postedAt)) ? `Posted ${new Date(job.postedAt).toLocaleDateString()}` : job.updated && !Number.isNaN(Date.parse(job.updated)) ? `Updated ${new Date(job.updated).toLocaleDateString()}` : "Date not provided"}
           {job.source ? ` · ${job.source}` : ""}
         </p>
         <Link to={`/global-careers/job/${job.country}/${job.id}`} state={{ job }} className="inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700 transition hover:text-[#9a6d0b]">
@@ -126,26 +118,29 @@ function GlobalCareerDetail({ job: initialJob }: { job?: GlobalCareerJob }) {
 
   return (
     <>
-      <SEO title="International Job Details | Global Careers" description="Review international job listing details from Jooble and continue to the original listing to apply." path={`/global-careers/job/${country}/${id}`} noIndex />
+      <SEO title="International Job Details | Global Careers" description="Review international job listing details and continue to the original publisher to apply." path={`/global-careers/job/${country}/${id}`} noIndex />
       <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
         <Link to="/global-careers" className="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 hover:text-[#9a6d0b]"><ArrowLeft className="h-4 w-4" />Back to Global Careers</Link>
         {job ? (
           <article className="mt-6 rounded-3xl border border-[#d9e4ed] bg-white p-6 shadow-[0_18px_50px_rgba(20,48,75,.1)] sm:p-9">
             <p className="text-xs font-semibold uppercase tracking-[.2em] text-sky-700">{job.countryName} opportunity</p>
+            {job.companyLogo && <img src={job.companyLogo} alt="" className="mt-4 h-14 w-14 rounded-xl border border-slate-100 bg-white object-contain p-1" />}
             <h1 className="mt-3 font-heading text-3xl font-bold text-[#17324d] sm:text-4xl">{job.title}</h1>
             <div className="mt-4 flex flex-wrap gap-3 text-sm text-[#5a7085]">
               {job.company && <span className="inline-flex items-center gap-2"><Building2 className="h-4 w-4 text-[#9a6d0b]" />{job.company}</span>}
               {job.location && <span className="inline-flex items-center gap-2"><MapPin className="h-4 w-4 text-[#9a6d0b]" />{job.location}</span>}
               {job.employmentType && <span className="rounded-full bg-sky-50 px-3 py-1 text-sky-800">{job.employmentType}</span>}
+              {job.remote && <span className="rounded-full bg-emerald-50 px-3 py-1 text-emerald-800">Remote</span>}
+              {job.publisher && <span>{job.publisher}</span>}
             </div>
             <div className="mt-7 grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl bg-[#f3f7fa] p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Salary</p><p className="mt-1 text-sm font-semibold text-[#17324d]">{job.salary || "Not provided by the listing"}</p></div>
-              <div className="rounded-xl bg-[#f3f7fa] p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Experience and skills</p><p className="mt-1 text-sm text-[#52677d]">See the original listing for details{job.updated && !Number.isNaN(Date.parse(job.updated)) ? ` · updated ${new Date(job.updated).toLocaleDateString()}` : ""}</p></div>
+              <div className="rounded-xl bg-[#f3f7fa] p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Experience and education</p><p className="mt-1 text-sm text-[#52677d]">{[job.experienceYears != null ? `${job.experienceYears}+ years experience` : "", job.education].filter(Boolean).join(" · ") || "Not specified by the listing"}{job.postedAt && !Number.isNaN(Date.parse(job.postedAt)) ? ` · posted ${new Date(job.postedAt).toLocaleDateString()}` : ""}</p></div>
             </div>
             <section className="mt-8">
               <h2 className="font-heading text-2xl font-bold text-[#17324d]">Job description</h2>
-              <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[#52677d]">{job.snippet || "The listing did not include a description excerpt."}</p>
-              <p className="mt-3 text-xs text-slate-500">This description is the excerpt returned in Jooble search results. The full description, requirements, and application instructions are on the original listing.</p>
+              <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[#52677d]">{job.description || job.snippet || "The listing did not include a description excerpt."}</p>
+              <p className="mt-3 text-xs text-slate-500">Listing details are supplied by the job search provider. Confirm requirements and application instructions with the original publisher.</p>
             </section>
             <div className="mt-8 flex flex-wrap gap-3 border-t border-slate-100 pt-6">
               <a href={job.link} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#e2b552] px-6 text-sm font-bold text-[#10253b] transition hover:bg-[#f0ca72]">
@@ -153,7 +148,7 @@ function GlobalCareerDetail({ job: initialJob }: { job?: GlobalCareerJob }) {
               </a>
               {user && <Button type="button" variant="outline" onClick={() => void save()} className="h-11 rounded-full border-sky-200 text-sky-800 hover:bg-sky-50">{saved ? <Check className="mr-2 h-4 w-4" /> : <Bookmark className="mr-2 h-4 w-4" />}{saved ? "Saved" : "Save Job"}</Button>}
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-slate-500">You’ll continue to the external listing at {job.source || "Jooble"}. Applications are submitted on that site; IPNIA does not receive or submit your application.</p>
+            <p className="mt-3 text-xs leading-relaxed text-slate-500">You’ll continue to the external listing at {job.source || "the original publisher"}. Applications are submitted on that site; IPNIA does not receive or submit your application.</p>
             {savedError && <p role="status" className="mt-2 text-sm text-rose-700">{savedError}</p>}
           </article>
         ) : error ? (
@@ -175,15 +170,16 @@ function GlobalCareersSearchPage() {
   const navigate = useNavigate();
   const [countries, setCountries] = useState<GlobalCareerCountry[]>(fallbackCountries);
   const [keywords, setKeywords] = useState("");
-  const [country, setCountry] = useState("US");
+  const [country, setCountry] = useState("IN");
   const [location, setLocation] = useState("");
   const [page, setPage] = useState(1);
-  const [salary, setSalary] = useState("");
-  const [employment, setEmployment] = useState("All types");
-  const [experience, setExperience] = useState("All experience");
+  const [employment, setEmployment] = useState("");
+  const [requirements, setRequirements] = useState<string[]>([]);
+  const [datePosted, setDatePosted] = useState("");
+  const [radius, setRadius] = useState("");
+  const [excludedPublishers, setExcludedPublishers] = useState("");
+  const [cursorStack, setCursorStack] = useState<string[]>([]);
   const [remoteOnly, setRemoteOnly] = useState(false);
-  const [visaOnly, setVisaOnly] = useState(false);
-  const [relocationOnly, setRelocationOnly] = useState(false);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [searchResult, setSearchResult] = useState<GlobalCareerSearchResponse | null>(null);
@@ -219,13 +215,15 @@ function GlobalCareersSearchPage() {
 
   const currentCountry = countries.find((item) => item.code === country) || fallbackCountries.find((item) => item.code === country)!;
 
-  const runSearch = async (event?: FormEvent<HTMLFormElement>, nextPage = 1, category = "") => {
+  const runSearch = async (event?: FormEvent<HTMLFormElement>, nextPage = 1, category = "", cursor?: string, rememberCursor = true) => {
     event?.preventDefault();
     const query = category ? category : keywords.trim();
     if (!query) { setSearchError("Enter a job title or keyword to search."); return; }
     setSearching(true); setSearchError(""); setPage(nextPage); setActiveTab("search");
     try {
-      const result = await searchGlobalCareers({ keywords: query, country, location: location.trim(), page: nextPage, salary: salary ? Number(salary) : undefined });
+      if (nextPage === 1) setCursorStack([]);
+      const result = await searchGlobalCareers({ keywords: query, country, location: location.trim(), language: countries.find((c) => c.code === country)?.defaultLanguage, num_pages: 1, cursor, date_posted: datePosted || undefined, work_from_home: remoteOnly, employment_types: employment ? [employment] : undefined, job_requirements: requirements.length ? requirements : undefined, radius: radius ? Number(radius) : undefined, exclude_job_publishers: excludedPublishers.trim() || undefined });
+      if (cursor && rememberCursor) setCursorStack((stack) => [...stack, cursor]);
       setSearchResult(result);
     } catch (error) {
       setSearchResult(null);
@@ -233,13 +231,7 @@ function GlobalCareersSearchPage() {
     } finally { setSearching(false); }
   };
 
-  const visibleJobs = useMemo(() => (searchResult?.jobs || []).filter((job) => {
-    const text = `${job.title} ${job.snippet} ${job.location}`.toLowerCase();
-    return matchesEmployment(job, employment) && matchesExperience(job, experience) &&
-      (!remoteOnly || job.employmentType.toLowerCase().includes("remote") || /\bremote\b/i.test(text)) &&
-      (!visaOnly || /visa sponsorship|sponsorship available|sponsor(?:ed|ship)? work visa/i.test(text)) &&
-      (!relocationOnly || /relocation (?:assistance|support|package)|relocate[d]? (?:assistance|support)|relocation provided/i.test(text));
-  }), [searchResult, employment, experience, remoteOnly, visaOnly, relocationOnly]);
+  const visibleJobs = useMemo(() => searchResult?.jobs || [], [searchResult]);
 
   const saveJob = async (job: GlobalCareerJob) => {
     if (!user) { navigate("/login"); return; }
@@ -283,7 +275,6 @@ function GlobalCareersSearchPage() {
     } catch (error) { setAccountError(error instanceof Error ? error.message : "Could not save preferences."); }
   };
 
-  const maxPage = searchResult ? Math.max(1, Math.ceil(searchResult.totalCount / searchResult.pageSize)) : 1;
 
   return (
     <PageShell className="global-careers-page">
@@ -299,7 +290,7 @@ function GlobalCareersSearchPage() {
             <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-[.16em] text-[#f0ca72]"><Globe2 className="h-4 w-4" />Global Careers by IPNIA</p>
             <h1 className="mt-5 max-w-3xl font-heading text-4xl font-bold leading-tight text-white md:text-5xl lg:text-6xl">Find Your Dream Job Anywhere in the World</h1>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/80 md:text-lg">Explore international career opportunities and take the next step towards your global career.</p>
-            <div className="mt-7 flex flex-wrap gap-2 text-xs text-white/75"><span className="rounded-full border border-white/20 px-3 py-1.5">International opportunities</span><span className="rounded-full border border-white/20 px-3 py-1.5">Real listings from Jooble</span><span className="rounded-full border border-white/20 px-3 py-1.5">Apply on the original listing</span></div>
+            <div className="mt-7 flex flex-wrap gap-2 text-xs text-white/75"><span className="rounded-full border border-white/20 px-3 py-1.5">International opportunities</span><span className="rounded-full border border-white/20 px-3 py-1.5">Listings from JSearch</span><span className="rounded-full border border-white/20 px-3 py-1.5">Apply on the original listing</span></div>
           </div>
           <div className="rounded-3xl border border-white/20 bg-white/10 p-5 shadow-2xl backdrop-blur-lg sm:p-6">
             <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#e2b552] text-[#10253b]"><Search className="h-5 w-5" /></span><div><p className="font-heading text-xl font-bold text-white">Start your international job search</p><p className="text-sm text-white/65">Search by role, country and city.</p></div></div>
@@ -315,11 +306,11 @@ function GlobalCareersSearchPage() {
 
       <div className="mx-auto max-w-7xl px-4 py-9 sm:px-6 lg:px-8">
         <section aria-labelledby="global-career-countries-heading">
-          <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#9a6d0b]">Explore by destination</p><h2 id="global-career-countries-heading" className="mt-1 font-heading text-2xl font-bold text-[#17324d]">Popular countries</h2></div><p className="text-xs text-slate-500">Some destinations require a regional Jooble key.</p></div>
+          <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#9a6d0b]">Explore by destination</p><h2 id="global-career-countries-heading" className="mt-1 font-heading text-2xl font-bold text-[#17324d]">Popular countries</h2></div><p className="text-xs text-slate-500">Searches use the configured JSearch country and language.</p></div>
           <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
             {countries.map((item) => (
-              <button key={item.code} type="button" title={item.configured ? `Search jobs in ${item.name}` : `${item.name} search requires regional API configuration`} onClick={() => { setCountry(item.code); if (keywords.trim() && item.configured) void runSearch(undefined, 1); }} className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${country === item.code ? "border-sky-600 bg-sky-600 text-white" : "border-slate-200 bg-white text-[#38536c] hover:border-sky-300 hover:text-sky-700"}`}>
-                {item.name}{!item.configured && <span className="ml-1 text-[10px] opacity-70">·</span>}
+              <button key={item.code} type="button" title={`Search jobs in ${item.name}`} onClick={() => { setCountry(item.code); if (keywords.trim()) void runSearch(undefined, 1); }} className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${country === item.code ? "border-sky-600 bg-sky-600 text-white" : "border-slate-200 bg-white text-[#38536c] hover:border-sky-300 hover:text-sky-700"}`}>
+                {item.name}
               </button>
             ))}
           </div>
@@ -327,7 +318,7 @@ function GlobalCareersSearchPage() {
 
         <section className="mt-8 rounded-2xl border border-[#d9e3ec] bg-white p-4 sm:p-5" aria-labelledby="international-career-categories-heading">
           <div className="flex items-center gap-2"><BriefcaseBusiness className="h-4 w-4 text-[#9a6d0b]" /><h2 id="international-career-categories-heading" className="font-semibold text-[#17324d]">Popular international careers</h2></div>
-          <p className="mt-1 text-xs text-slate-500">Choose a category to search current Jooble listings. These are searches, not static job offers.</p>
+          <p className="mt-1 text-xs text-slate-500">Choose a category to search current JSearch listings. These are searches, not static job offers.</p>
           <div className="mt-3 flex flex-wrap gap-2">{careerCategories.map((category) => <button key={category} onClick={() => { setKeywords(category); void runSearch(undefined, 1, category); }} type="button" className="rounded-full border border-slate-200 bg-[#f7fafc] px-3 py-1.5 text-xs font-medium text-[#38536c] transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700">{category}</button>)}</div>
         </section>
 
@@ -347,29 +338,30 @@ function GlobalCareersSearchPage() {
             <div className="mt-5 rounded-2xl border border-[#d8e3ec] bg-white p-4 shadow-sm">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#17324d]"><SlidersHorizontal className="h-4 w-4 text-sky-700" />Refine search</div>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <label className="text-xs font-medium text-[#52677d]">Minimum salary · local currency<select value={salary} onChange={(event) => setSalary(event.target.value)} className="career-input mt-1.5"><option value="">Any salary</option><option value="25000">25,000+</option><option value="50000">50,000+</option><option value="75000">75,000+</option></select></label>
-                <label className="text-xs font-medium text-[#52677d]">Employment type<select value={employment} onChange={(event) => setEmployment(event.target.value)} className="career-input mt-1.5"><option>All types</option>{employmentOptions.map((item) => <option key={item}>{item}</option>)}</select></label>
-                <label className="text-xs font-medium text-[#52677d]">Experience cues in listing<select value={experience} onChange={(event) => setExperience(event.target.value)} className="career-input mt-1.5"><option>All experience</option>{experienceOptions.map((item) => <option key={item}>{item}</option>)}</select></label>
+                <label className="text-xs font-medium text-[#52677d]">Employment type<select value={employment} onChange={(event) => setEmployment(event.target.value)} className="career-input mt-1.5"><option value="">All types</option>{employmentOptions.map((item) => <option key={item} value={item}>{item.replaceAll("_", " ").toLowerCase()}</option>)}</select></label>
+                <label className="text-xs font-medium text-[#52677d]">Date posted<select value={datePosted} onChange={(event) => setDatePosted(event.target.value)} className="career-input mt-1.5"><option value="">Any time</option><option value="today">Today</option><option value="3days">Last 3 days</option><option value="week">Last week</option><option value="month">Last month</option></select></label>
+                <label className="text-xs font-medium text-[#52677d]">Experience requirement<select value={requirements.find((item) => item !== "no_degree") || ""} onChange={(event) => setRequirements((current) => [...current.filter((item) => item === "no_degree"), ...(event.target.value ? [event.target.value] : [])])} className="career-input mt-1.5"><option value="">Any experience</option>{requirementOptions.filter((item) => item !== "no_degree").map((item) => <option key={item} value={item}>{item.replaceAll("_", " ")}</option>)}</select></label>
+                <label className="text-xs font-medium text-[#52677d]">Distance radius (km)<input type="number" min="1" max="500" value={radius} onChange={(event) => setRadius(event.target.value)} placeholder="Any distance" className="career-input mt-1.5" /></label>
                 <Button type="button" onClick={() => void runSearch(undefined, 1)} disabled={searching} variant="outline" className="mt-auto h-11 rounded-xl border-sky-200 text-sky-800 hover:bg-sky-50">Update results</Button>
               </div>
               <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#52677d]">
-                <label className="inline-flex items-center gap-2"><input type="checkbox" checked={remoteOnly} onChange={(event) => setRemoteOnly(event.target.checked)} className="accent-sky-600" />Remote jobs in returned listing data</label>
-                <label className="inline-flex items-center gap-2"><input type="checkbox" checked={visaOnly} onChange={(event) => setVisaOnly(event.target.checked)} className="accent-sky-600" />Mentions visa sponsorship</label>
-                <label className="inline-flex items-center gap-2"><input type="checkbox" checked={relocationOnly} onChange={(event) => setRelocationOnly(event.target.checked)} className="accent-sky-600" />Mentions relocation support</label>
+                <label className="inline-flex items-center gap-2"><input type="checkbox" checked={remoteOnly} onChange={(event) => setRemoteOnly(event.target.checked)} className="accent-sky-600" />Remote jobs only</label>
+                <label className="inline-flex items-center gap-2"><input type="checkbox" checked={requirements.includes("no_degree")} onChange={(event) => setRequirements((current) => event.target.checked ? [...current.filter((item) => item !== "no_degree"), "no_degree"] : current.filter((item) => item !== "no_degree"))} className="accent-sky-600" />No degree required</label>
+                <label className="inline-flex min-w-64 flex-1 items-center gap-2">Exclude publishers<input value={excludedPublishers} onChange={(event) => setExcludedPublishers(event.target.value)} maxLength={1000} placeholder="Comma-separated names" className="career-input h-9" /></label>
               </div>
-              <p className="mt-2 text-[11px] text-slate-500">Employment, experience, remote, visa and relocation filters use only the listing data returned for this page of results.</p>
+              <p className="mt-2 text-[11px] text-slate-500">Filters are sent to JSearch and may reduce available results.</p>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-end justify-between gap-3"><div><h3 className="font-heading text-2xl font-bold text-[#17324d]">{searchResult ? `${visibleJobs.length} matching listings on this page` : "Search to see current listings"}</h3>{searchResult && <p className="mt-1 text-xs text-slate-500">{searchResult.totalCount.toLocaleString()} total results · page {page} · {searchResult.cached ? "cached search" : "Jooble results"}</p>}</div><Button type="button" onClick={() => void createAlert()} variant="outline" className="rounded-full border-sky-200 text-sky-800 hover:bg-sky-50"><Bookmark className="mr-2 h-4 w-4" />Save search as alert</Button></div>
+            <div className="mt-6 flex flex-wrap items-end justify-between gap-3"><div><h3 className="font-heading text-2xl font-bold text-[#17324d]">{searchResult ? `${visibleJobs.length} matching listings on this page` : "Search to see current listings"}</h3>{searchResult && <p className="mt-1 text-xs text-slate-500">Page {page} · {searchResult.cached ? "cached results" : "JSearch results"}{searchResult.creditsUsed ? ` · ${searchResult.creditsUsed}/${searchResult.monthlyCreditLimit} monthly credits used` : ""}</p>}</div><Button type="button" onClick={() => void createAlert()} variant="outline" className="rounded-full border-sky-200 text-sky-800 hover:bg-sky-50"><Bookmark className="mr-2 h-4 w-4" />Save search as alert</Button></div>
 
             {searchResult?.message && <div role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">{searchResult.message}</div>}
 
             {searching && <div className="mt-5 grid gap-4 md:grid-cols-2">{[0, 1, 2, 3].map((item) => <div key={item} className="h-52 animate-pulse rounded-2xl border border-slate-100 bg-white" />)}</div>}
-            {!searching && searchError && <div role="alert" className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950"><p className="font-semibold">Job search unavailable</p><p className="mt-1">{searchError}</p>{!currentCountry.configured && <p className="mt-2 text-xs">This country requires its regional Jooble API key on the IPNIA server.</p>}</div>}
+            {!searching && searchError && <div role="alert" className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950"><p className="font-semibold">Job search unavailable</p><p className="mt-1">{searchError}</p>{!currentCountry.configured && <p className="mt-2 text-xs">JSearch server credentials are not configured.</p>}</div>}
             {!searching && !searchError && searchResult && visibleJobs.length === 0 && <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center"><Users className="mx-auto h-8 w-8 text-slate-400"/><h3 className="mt-3 font-semibold text-[#17324d]">No listings match these filters</h3><p className="mt-1 text-sm text-slate-600">Try a broader keyword or clear one of the result filters.</p></div>}
             {!searching && !searchError && searchResult && visibleJobs.length > 0 && <div className="mt-5 grid gap-4 md:grid-cols-2">{visibleJobs.map((job) => <GlobalCareerJobCard key={`${job.country}-${job.id}`} job={job} saved={savedJobs.some((saved) => saved.id === job.id && saved.country === job.country)} onSave={(item) => void saveJob(item)} />)}</div>}
-            {!searching && searchResult && searchResult.totalCount > searchResult.pageSize && <div className="mt-6 flex items-center justify-center gap-3"><Button type="button" variant="outline" disabled={page <= 1 || searching} onClick={() => void runSearch(undefined, page - 1)} className="rounded-full"><ChevronLeft className="mr-1 h-4 w-4" />Previous</Button><span className="text-xs text-slate-600">Page {page} of {maxPage}</span><Button type="button" variant="outline" disabled={page >= maxPage || searching} onClick={() => void runSearch(undefined, page + 1)} className="rounded-full">Next<ChevronRight className="ml-1 h-4 w-4" /></Button></div>}
-            {searchResult && <p className="mt-5 text-xs leading-relaxed text-slate-500">Listings and summaries are provided by Jooble. Availability may change. Apply through the original listing; IPNIA does not submit applications or confirm employment terms.</p>}
+            {!searching && searchResult && (page > 1 || searchResult.hasMore) && <div className="mt-6 flex items-center justify-center gap-3"><Button type="button" variant="outline" disabled={page <= 1 || searching} onClick={() => { const previousCursor = cursorStack.at(-2); setCursorStack((stack) => stack.slice(0, -1)); void runSearch(undefined, page - 1, "", previousCursor, false); }} className="rounded-full"><ChevronLeft className="mr-1 h-4 w-4" />Previous</Button><span className="text-xs text-slate-600">Page {page}</span><Button type="button" variant="outline" disabled={!searchResult.hasMore || searching} onClick={() => void runSearch(undefined, page + 1, "", searchResult.cursor || undefined)} className="rounded-full">Next<ChevronRight className="ml-1 h-4 w-4" /></Button></div>}
+            {searchResult && <p className="mt-5 text-xs leading-relaxed text-slate-500">Listings and summaries are provided by JSearch. Availability may change. Apply through the original listing; IPNIA does not submit applications or confirm employment terms.</p>}
           </>}
 
           {activeTab === "saved" && user && <div className="mt-5">{accountLoading ? <div className="h-32 animate-pulse rounded-2xl bg-white" /> : savedJobs.length ? <div className="grid gap-4 md:grid-cols-2">{savedJobs.map((job) => <div key={`${job.country}-${job.id}`}><GlobalCareerJobCard job={job} saved onSave={() => void removeSaved(job)} /><button type="button" onClick={() => void removeSaved(job)} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-rose-700"><Trash2 className="h-3.5 w-3.5" />Remove saved job</button></div>)}</div> : <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">No saved jobs yet. Save a listing from search results.</p>}</div>}
