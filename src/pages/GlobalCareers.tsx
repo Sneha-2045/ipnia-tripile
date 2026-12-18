@@ -123,7 +123,7 @@ function GlobalCareerDetail({ job: initialJob }: { job?: GlobalCareerJob }) {
 
   return (
     <>
-      <SEO title="International Job Details | Global Careers" description="Review international job listing details and continue to the original publisher to apply." path={`/global-careers/job/${country}/${id}`} noIndex />
+      <SEO title="International Job Details | Global Careers" description="Review international job details and continue to the original publisher to apply." path={`/global-careers/job/${country}/${id}`} noIndex />
       <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
         <Link to="/global-careers" className="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 hover:text-[#9a6d0b]"><ArrowLeft className="h-4 w-4" />Back to Global Careers</Link>
         {job ? (
@@ -139,13 +139,13 @@ function GlobalCareerDetail({ job: initialJob }: { job?: GlobalCareerJob }) {
               {job.publisher && <span>{job.publisher}</span>}
             </div>
             <div className="mt-7 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl bg-[#f3f7fa] p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Salary</p><p className="mt-1 text-sm font-semibold text-[#17324d]">{job.salary || "Not provided by the listing"}</p></div>
-              <div className="rounded-xl bg-[#f3f7fa] p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Experience and education</p><p className="mt-1 text-sm text-[#52677d]">{[job.experienceYears != null ? `${job.experienceYears}+ years experience` : "", job.education].filter(Boolean).join(" · ") || "Not specified by the listing"}{job.postedAt && !Number.isNaN(Date.parse(job.postedAt)) ? ` · posted ${new Date(job.postedAt).toLocaleDateString()}` : ""}</p></div>
+              <div className="rounded-xl bg-[#f3f7fa] p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Salary</p><p className="mt-1 text-sm font-semibold text-[#17324d]">{job.salary || "Not provided for this job"}</p></div>
+              <div className="rounded-xl bg-[#f3f7fa] p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Experience and education</p><p className="mt-1 text-sm text-[#52677d]">{[job.experienceYears != null ? `${job.experienceYears}+ years experience` : "", job.education].filter(Boolean).join(" · ") || "Not specified for this job"}{job.postedAt && !Number.isNaN(Date.parse(job.postedAt)) ? ` · posted ${new Date(job.postedAt).toLocaleDateString()}` : ""}</p></div>
             </div>
             <section className="mt-8">
               <h2 className="font-heading text-2xl font-bold text-[#17324d]">Job description</h2>
-              <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[#52677d]">{job.description || job.snippet || "The listing did not include a description excerpt."}</p>
-              <p className="mt-3 text-xs text-slate-500">Listing details are supplied by the job search provider. Confirm requirements and application instructions with the original publisher.</p>
+              <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[#52677d]">{job.description || job.snippet || "No description excerpt was provided for this job."}</p>
+              <p className="mt-3 text-xs text-slate-500">Job details are supplied by the search provider. Confirm requirements and application instructions with the original publisher.</p>
             </section>
             <div className="mt-8 flex flex-wrap gap-3 border-t border-slate-100 pt-6">
               <a href={job.link} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#e2b552] px-6 text-sm font-bold text-[#10253b] transition hover:bg-[#f0ca72]">
@@ -153,7 +153,7 @@ function GlobalCareerDetail({ job: initialJob }: { job?: GlobalCareerJob }) {
               </a>
               {user && <Button type="button" variant="outline" onClick={() => void save()} className="h-11 rounded-full border-sky-200 text-sky-800 hover:bg-sky-50">{saved ? <Check className="mr-2 h-4 w-4" /> : <Bookmark className="mr-2 h-4 w-4" />}{saved ? "Saved" : "Save Job"}</Button>}
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-slate-500">You’ll continue to the external listing at {job.source || "the original publisher"}. Applications are submitted on that site; IPNIA does not receive or submit your application.</p>
+            <p className="mt-3 text-xs leading-relaxed text-slate-500">You’ll continue to the external job post at {job.source || "the original publisher"}. Applications are submitted on that site; IPNIA does not receive or submit your application.</p>
             {savedError && <p role="status" className="mt-2 text-sm text-rose-700">{savedError}</p>}
           </article>
         ) : error ? (
@@ -296,7 +296,7 @@ function GlobalCareersSearchPage() {
             <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-[.16em] text-[#f0ca72]"><Globe2 className="h-4 w-4" />Global Careers by IPNIA</p>
             <h1 className="mt-5 max-w-3xl font-heading text-4xl font-bold leading-tight text-white md:text-5xl lg:text-6xl">Find Your Dream Job Anywhere in the World</h1>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/80 md:text-lg">Explore international career opportunities and take the next step towards your global career.</p>
-            <div className="mt-7 flex flex-wrap gap-2 text-xs text-white/75"><span className="rounded-full border border-white/20 px-3 py-1.5">International opportunities</span><span className="rounded-full border border-white/20 px-3 py-1.5">Listings from JSearch</span><span className="rounded-full border border-white/20 px-3 py-1.5">Apply on the original listing</span></div>
+            <div className="mt-7 flex flex-wrap gap-2 text-xs text-white/75"><span className="rounded-full border border-white/20 px-3 py-1.5">International opportunities</span><span className="rounded-full border border-white/20 px-3 py-1.5">Jobs from JSearch</span><span className="rounded-full border border-white/20 px-3 py-1.5">Apply on the original job post</span></div>
           </div>
           <div className="rounded-3xl border border-white/20 bg-white/10 p-5 shadow-2xl backdrop-blur-lg sm:p-6">
             <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#e2b552] text-[#10253b]"><Search className="h-5 w-5" /></span><div><p className="font-heading text-xl font-bold text-white">Start your international job search</p><p className="text-sm text-white/65">Search by role, country and city.</p></div></div>
@@ -305,7 +305,7 @@ function GlobalCareersSearchPage() {
               {titleSelection === "Other" && <label className="text-xs font-semibold text-white/90 sm:col-span-2">Custom title or keywords<input value={keywords} onChange={(event) => setKeywords(event.target.value)} maxLength={160} required placeholder="e.g. software engineer" className="career-input mt-1.5" /></label>}
               <label className="text-xs font-semibold text-white/90">Country<select value={country} onChange={(event) => setCountry(event.target.value)} className="career-input mt-1.5">{countries.map((item) => <option key={item.code} value={item.code}>{item.name}{item.configured ? "" : " · setup required"}</option>)}</select></label>
               <label className="text-xs font-semibold text-white/90">City or location<input value={location} onChange={(event) => setLocation(event.target.value)} maxLength={120} placeholder="Any location in country" className="career-input mt-1.5" /></label>
-              <Button type="submit" disabled={searching} className="ipnia-btn-gold h-12 rounded-xl font-bold sm:col-span-2">{searching ? "Searching real listings…" : "Search Jobs"}<ArrowRight className="ml-2 h-4 w-4" /></Button>
+              <Button type="submit" disabled={searching} className="ipnia-btn-gold h-12 rounded-xl font-bold sm:col-span-2">{searching ? "Searching for jobs…" : "Search Jobs"}<ArrowRight className="ml-2 h-4 w-4" /></Button>
             </form>
           </div>
         </div>
@@ -325,13 +325,13 @@ function GlobalCareersSearchPage() {
 
         <section className="mt-8 rounded-2xl border border-[#d9e3ec] bg-white p-4 sm:p-5" aria-labelledby="international-career-categories-heading">
           <div className="flex items-center gap-2"><BriefcaseBusiness className="h-4 w-4 text-[#9a6d0b]" /><h2 id="international-career-categories-heading" className="font-semibold text-[#17324d]">Popular international careers</h2></div>
-          <p className="mt-1 text-xs text-slate-500">Choose a category to search current JSearch listings. These are searches, not static job offers.</p>
+          <p className="mt-1 text-xs text-slate-500">Choose a category to search current JSearch jobs. These are live searches, not static job offers.</p>
           <div className="mt-3 flex flex-wrap gap-2">{careerCategories.map((category) => <button key={category} onClick={() => { setTitleSelection("Other"); setKeywords(category); void runSearch(undefined, 1, category); }} type="button" className="rounded-full border border-slate-200 bg-[#f7fafc] px-3 py-1.5 text-xs font-medium text-[#38536c] transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700">{category}</button>)}</div>
         </section>
 
-        <section className="mt-8" aria-labelledby="job-listings-heading">
+        <section className="mt-8" aria-labelledby="international-jobs-heading">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#9a6d0b]">Your career workspace</p><h2 id="job-listings-heading" className="mt-1 font-heading text-3xl font-bold text-[#17324d]">International job opportunities</h2></div>
+            <div><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#9a6d0b]">Your career workspace</p><h2 id="international-jobs-heading" className="mt-1 font-heading text-3xl font-bold text-[#17324d]">International job opportunities</h2></div>
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Career workspace">
               {[{ id: "search" as const, label: "Search Jobs" }, { id: "saved" as const, label: "Saved Jobs" }, { id: "alerts" as const, label: "Job Alerts" }, { id: "preferences" as const, label: "My Preferences" }].map((tab) => <button key={tab.id} role="tab" aria-selected={activeTab === tab.id} onClick={() => { setActiveTab(tab.id); setAccountMessage(""); if (tab.id !== "search" && user) void loadAccount(); }} className={`rounded-full px-3 py-2 text-xs font-semibold transition ${activeTab === tab.id ? "bg-[#17324d] text-white" : "border border-slate-200 bg-white text-[#466078] hover:border-sky-300 hover:text-sky-700"}`}>{tab.label}</button>)}
             </div>
@@ -359,19 +359,19 @@ function GlobalCareersSearchPage() {
               <p className="mt-2 text-[11px] text-slate-500">Filters are sent to JSearch and may reduce available results.</p>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-end justify-between gap-3"><div><h3 className="font-heading text-2xl font-bold text-[#17324d]">{searchResult ? `${visibleJobs.length} matching listings on this page` : "Search to see current listings"}</h3>{searchResult && <p className="mt-1 text-xs text-slate-500">Page {page} · {searchResult.cached ? "cached results" : "JSearch results"}{searchResult.creditsUsed ? ` · ${searchResult.creditsUsed}/${searchResult.monthlyCreditLimit} monthly credits used` : ""}</p>}</div><Button type="button" onClick={() => void createAlert()} variant="outline" className="rounded-full border-sky-200 text-sky-800 hover:bg-sky-50"><Bookmark className="mr-2 h-4 w-4" />Save search as alert</Button></div>
+            <div className="mt-6 flex flex-wrap items-end justify-between gap-3"><div><h3 className="font-heading text-2xl font-bold text-[#17324d]">{searchResult ? `${visibleJobs.length} matching jobs on this page` : "Search to see current jobs"}</h3>{searchResult && <p className="mt-1 text-xs text-slate-500">Page {page} · {searchResult.cached ? "cached results" : "JSearch results"}</p>}</div><Button type="button" onClick={() => void createAlert()} variant="outline" className="rounded-full border-sky-200 text-sky-800 hover:bg-sky-50"><Bookmark className="mr-2 h-4 w-4" />Save search as alert</Button></div>
 
             {searchResult?.message && <div role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">{searchResult.message}</div>}
 
             {searching && <div className="mt-5 grid gap-4 md:grid-cols-2">{[0, 1, 2, 3].map((item) => <div key={item} className="h-52 animate-pulse rounded-2xl border border-slate-100 bg-white" />)}</div>}
             {!searching && searchError && <div role="alert" className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950"><p className="font-semibold">Job search unavailable</p><p className="mt-1">{searchError}</p>{!currentCountry.configured && <p className="mt-2 text-xs">JSearch server credentials are not configured.</p>}</div>}
-            {!searching && !searchError && searchResult && visibleJobs.length === 0 && <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center"><Users className="mx-auto h-8 w-8 text-slate-400"/><h3 className="mt-3 font-semibold text-[#17324d]">No listings match these filters</h3><p className="mt-1 text-sm text-slate-600">Try a broader keyword or clear one of the result filters.</p></div>}
+            {!searching && !searchError && searchResult && visibleJobs.length === 0 && <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center"><Users className="mx-auto h-8 w-8 text-slate-400"/><h3 className="mt-3 font-semibold text-[#17324d]">No jobs match these filters</h3><p className="mt-1 text-sm text-slate-600">Try a broader keyword or clear one of the result filters.</p></div>}
             {!searching && !searchError && searchResult && visibleJobs.length > 0 && <div className="mt-5 grid gap-4 md:grid-cols-2">{visibleJobs.map((job) => <GlobalCareerJobCard key={`${job.country}-${job.id}`} job={job} saved={savedJobs.some((saved) => saved.id === job.id && saved.country === job.country)} onSave={(item) => void saveJob(item)} />)}</div>}
             {!searching && searchResult && (page > 1 || searchResult.hasMore) && <div className="mt-6 flex items-center justify-center gap-3"><Button type="button" variant="outline" disabled={page <= 1 || searching} onClick={() => { const previousCursor = cursorStack.at(-2); setCursorStack((stack) => stack.slice(0, -1)); void runSearch(undefined, page - 1, "", previousCursor, false); }} className="rounded-full"><ChevronLeft className="mr-1 h-4 w-4" />Previous</Button><span className="text-xs text-slate-600">Page {page}</span><Button type="button" variant="outline" disabled={!searchResult.hasMore || searching} onClick={() => void runSearch(undefined, page + 1, "", searchResult.cursor || undefined)} className="rounded-full">Next<ChevronRight className="ml-1 h-4 w-4" /></Button></div>}
-            {searchResult && <p className="mt-5 text-xs leading-relaxed text-slate-500">Listings and summaries are provided by JSearch. Availability may change. Apply through the original listing; IPNIA does not submit applications or confirm employment terms.</p>}
+            {searchResult && <p className="mt-5 text-xs leading-relaxed text-slate-500">Job details and summaries are provided by JSearch. Availability may change. Apply through the original job post; IPNIA does not submit applications or confirm employment terms.</p>}
           </>}
 
-          {activeTab === "saved" && user && <div className="mt-5">{accountLoading ? <div className="h-32 animate-pulse rounded-2xl bg-white" /> : savedJobs.length ? <div className="grid gap-4 md:grid-cols-2">{savedJobs.map((job) => <div key={`${job.country}-${job.id}`}><GlobalCareerJobCard job={job} saved onSave={() => void removeSaved(job)} /><button type="button" onClick={() => void removeSaved(job)} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-rose-700"><Trash2 className="h-3.5 w-3.5" />Remove saved job</button></div>)}</div> : <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">No saved jobs yet. Save a listing from search results.</p>}</div>}
+          {activeTab === "saved" && user && <div className="mt-5">{accountLoading ? <div className="h-32 animate-pulse rounded-2xl bg-white" /> : savedJobs.length ? <div className="grid gap-4 md:grid-cols-2">{savedJobs.map((job) => <div key={`${job.country}-${job.id}`}><GlobalCareerJobCard job={job} saved onSave={() => void removeSaved(job)} /><button type="button" onClick={() => void removeSaved(job)} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-rose-700"><Trash2 className="h-3.5 w-3.5" />Remove saved job</button></div>)}</div> : <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">No saved jobs yet. Save a job from search results.</p>}</div>}
 
           {activeTab === "alerts" && user && <div className="mt-5">{accountLoading ? <div className="h-32 animate-pulse rounded-2xl bg-white" /> : alerts.length ? <div className="space-y-3">{alerts.map((alert) => <article key={alert._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"><div><h3 className="font-semibold text-[#17324d]">{alert.keywords}</h3><p className="mt-1 text-xs text-slate-600">{[alert.city, alert.countryName].filter(Boolean).join(" · ")}</p><p className="mt-1 text-[11px] text-slate-500">Saved search only. Email notifications are not enabled.</p></div><button type="button" aria-label="Delete saved job alert" onClick={() => void deleteAlert(alert)} className="rounded-full p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4" /></button></article>)}</div> : <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">You have no saved job alerts. Search for a role and save the search.</p>}</div>}
 
@@ -383,7 +383,7 @@ function GlobalCareersSearchPage() {
         </section>
 
         <section className="mt-12 rounded-2xl border border-sky-100 bg-gradient-to-r from-[#edf7fd] to-white p-5 sm:p-7" aria-labelledby="global-careers-info-heading">
-          <div className="flex items-start gap-3"><Globe2 className="mt-1 h-5 w-5 shrink-0 text-sky-700"/><div><h2 id="global-careers-info-heading" className="font-heading text-2xl font-bold text-[#17324d]">International opportunities for Indian job seekers</h2><p className="mt-2 max-w-4xl text-sm leading-relaxed text-[#52677d]">Explore real listings across countries and review each employer’s requirements on the source page. Visa sponsorship and relocation filters only match wording present in the returned listing excerpt; they are not confirmation of eligibility, sponsorship or relocation benefits.</p></div></div>
+          <div className="flex items-start gap-3"><Globe2 className="mt-1 h-5 w-5 shrink-0 text-sky-700"/><div><h2 id="global-careers-info-heading" className="font-heading text-2xl font-bold text-[#17324d]">International opportunities for Indian job seekers</h2><p className="mt-2 max-w-4xl text-sm leading-relaxed text-[#52677d]">Explore current jobs across countries and review each employer’s requirements on the source page. Visa sponsorship and relocation filters only match wording present in the returned job description; they are not confirmation of eligibility, sponsorship or relocation benefits.</p></div></div>
         </section>
       </div>
     </PageShell>
