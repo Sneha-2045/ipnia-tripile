@@ -1,11 +1,21 @@
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
+  BarChart3,
+  Brain,
   Briefcase,
+  Building2,
+  CircleDollarSign,
   Compass,
+  ExternalLink,
   GraduationCap,
+  HeartPulse,
   Landmark,
+  Megaphone,
+  Palette,
   Plane,
+  Settings,
   ShieldCheck,
   Star,
   Wallet,
@@ -24,6 +34,7 @@ import { hotels } from "@/data/hotels";
 import { TourPackagesSection } from "@/components/TourPackagesSection";
 import { plusDaysISO } from "@/lib/lastFlightSearch";
 import { CheapestFlightDealCards } from "@/components/flights/CheapestFlightDealCards";
+import { searchGlobalCareers, type GlobalCareerJob } from "@/services/globalCareersApi";
 
 const destinations = [
   { name: "New Delhi", image: "/assets/destinations/dest-delhi.jpg", code: "DEL", description: "India's capital and a gateway to the north." },
@@ -84,16 +95,168 @@ const verticals = [
   },
 ];
 
+const homeCareerCountries = [
+  { code: "IN", name: "India", flag: "🇮🇳" },
+  { code: "US", name: "United States", flag: "🇺🇸" },
+  { code: "GB", name: "United Kingdom", flag: "🇬🇧" },
+  { code: "CA", name: "Canada", flag: "🇨🇦" },
+  { code: "AU", name: "Australia", flag: "🇦🇺" },
+  { code: "AE", name: "United Arab Emirates", flag: "🇦🇪" },
+  { code: "DE", name: "Germany", flag: "🇩🇪" },
+  { code: "SG", name: "Singapore", flag: "🇸🇬" },
+  { code: "NL", name: "Netherlands", flag: "🇳🇱" },
+  { code: "IE", name: "Ireland", flag: "🇮🇪" },
+];
+
+const homeCareerCategories = [
+  { label: "Software & IT", icon: Briefcase },
+  { label: "Artificial Intelligence & Machine Learning", icon: Brain },
+  { label: "Data Science & Analytics", icon: BarChart3 },
+  { label: "Engineering", icon: Settings },
+  { label: "Marketing", icon: Megaphone },
+  { label: "Finance & Accounting", icon: CircleDollarSign },
+  { label: "Business & Management", icon: Building2 },
+  { label: "Design & Creative", icon: Palette },
+  { label: "Healthcare", icon: HeartPulse },
+  { label: "Internships & Graduate Jobs", icon: GraduationCap },
+];
+
+function HomeGlobalCareersSection() {
+  const navigate = useNavigate();
+  const [keywords, setKeywords] = useState("");
+  const [country, setCountry] = useState("IN");
+  const [location, setLocation] = useState("");
+  const [jobs, setJobs] = useState<GlobalCareerJob[]>([]);
+  const [loadingJobs, setLoadingJobs] = useState(true);
+  const [jobsError, setJobsError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const cacheKey = "ipnia-home-global-careers-jobs-v1";
+    try {
+      const stored = sessionStorage.getItem(cacheKey);
+      if (stored) {
+        const parsed = JSON.parse(stored) as { expiresAt?: number; jobs?: GlobalCareerJob[] };
+        if (parsed.expiresAt && parsed.expiresAt > Date.now() && Array.isArray(parsed.jobs)) {
+          setJobs(parsed.jobs.slice(0, 6));
+          setLoadingJobs(false);
+          return () => { active = false; };
+        }
+      }
+    } catch { /* Ignore unavailable or malformed browser cache and ask the backend cache. */ }
+
+    searchGlobalCareers({ keywords: "Software Developer", country: "IN", language: "en", num_pages: 1 })
+      .then((result) => {
+        if (!active) return;
+        const latest = result.jobs.slice(0, 6);
+        setJobs(latest);
+        try { sessionStorage.setItem(cacheKey, JSON.stringify({ expiresAt: Date.now() + 5 * 60 * 1000, jobs: latest })); } catch { /* Storage is optional. */ }
+      })
+      .catch(() => { if (active) setJobsError(true); })
+      .finally(() => { if (active) setLoadingJobs(false); });
+
+    return () => { active = false; };
+  }, []);
+
+  const goToSearch = (event: { preventDefault: () => void }, selectedKeywords = keywords, selectedCountry = country, selectedLocation = location) => {
+    event.preventDefault();
+    const params = new URLSearchParams({ query: selectedKeywords.trim(), country: selectedCountry.toLowerCase() });
+    if (selectedLocation.trim()) params.set("location", selectedLocation.trim());
+    navigate(`/global-careers?${params.toString()}`);
+  };
+
+  return (
+    <section className="ipnia-section py-14 md:py-20" aria-labelledby="home-global-careers-heading">
+      <div className="mb-8 max-w-3xl">
+        <p className="ipnia-eyebrow">IPNIA Global Careers</p>
+        <h2 id="home-global-careers-heading" className="mt-2 font-heading text-3xl font-bold text-[#17324d] sm:text-4xl">Global Careers: Find Jobs Worldwide</h2>
+        <p className="mt-3 text-sm leading-relaxed text-[#52677d] sm:text-base">Discover real international job opportunities and take your next career step with IPNIA.</p>
+      </div>
+
+      <form onSubmit={(event) => goToSearch(event)} className="grid gap-3 rounded-3xl border border-sky-100 bg-white p-4 shadow-[0_18px_46px_rgba(20,48,75,.1)] sm:grid-cols-2 sm:p-6 lg:grid-cols-[1.35fr_1fr_1fr_auto] lg:items-end">
+        <label className="text-sm font-semibold text-[#38536c]">Job title, keyword or skill
+          <input value={keywords} onChange={(event) => setKeywords(event.target.value)} maxLength={160} required placeholder="e.g. software developer" className="career-input mt-2" />
+        </label>
+        <label className="text-sm font-semibold text-[#38536c]">Country
+          <select value={country} onChange={(event) => setCountry(event.target.value)} className="career-input mt-2">
+            {homeCareerCountries.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
+          </select>
+        </label>
+        <label className="text-sm font-semibold text-[#38536c]">City or location
+          <input value={location} onChange={(event) => setLocation(event.target.value)} maxLength={120} placeholder="Any location" className="career-input mt-2" />
+        </label>
+        <button type="submit" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#e2b552] px-5 py-3 text-sm font-bold text-[#10253b] transition hover:bg-[#f0ca72] sm:col-span-2 lg:col-span-1">
+          Find Jobs <ArrowRight className="h-4 w-4" />
+        </button>
+      </form>
+
+      <div className="mt-10">
+        <h3 className="font-heading text-2xl font-bold text-[#17324d]">Explore Jobs by Category</h3>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {homeCareerCategories.map(({ label, icon: Icon }) => (
+            <button key={label} type="button" onClick={(event) => goToSearch(event, label)} className="group flex min-h-24 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-md">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 transition group-hover:bg-[#e2b552]/20 group-hover:text-[#805d12]"><Icon className="h-5 w-5" /></span>
+              <span className="text-sm font-semibold leading-snug text-[#38536c]">{label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-12" aria-labelledby="home-latest-jobs-heading">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div><p className="ipnia-eyebrow">Fresh opportunities</p><h3 id="home-latest-jobs-heading" className="mt-1 font-heading text-2xl font-bold text-[#17324d] sm:text-3xl">Latest Global Job Opportunities</h3><p className="mt-1 text-sm text-[#64758a]">Recent software developer jobs in India · updated from JSearch</p></div>
+          <Link to="/global-careers?query=Software+Developer&country=in" className="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 transition hover:text-[#9a6d0b]">View all jobs <ArrowRight className="h-4 w-4" /></Link>
+        </div>
+        {loadingJobs && <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((index) => <div key={index} className="h-56 animate-pulse rounded-2xl border border-slate-100 bg-white" />)}</div>}
+        {!loadingJobs && jobs.length > 0 && <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{jobs.map((job) => (
+          <article key={`${job.country}-${job.id}`} className="flex min-w-0 flex-col rounded-2xl border border-[#d8e3ec] bg-white p-5 shadow-[0_10px_28px_rgba(20,48,75,.06)] transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-lg">
+            <div className="flex items-start gap-3">
+              {job.companyLogo ? <img src={job.companyLogo} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-xl border border-slate-100 bg-white object-contain p-1" /> : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700"><Briefcase className="h-5 w-5" /></span>}
+              <div className="min-w-0"><h4 className="line-clamp-2 font-heading text-lg font-bold leading-snug text-[#17324d]">{job.title}</h4><p className="mt-1 truncate text-sm text-[#52677d]">{job.company || job.publisher || "Company not specified"}</p></div>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2 text-xs text-[#60758a]">
+              {job.location && <span>{job.location}</span>}
+              {job.employmentType && <span className="rounded-full bg-sky-50 px-2.5 py-1 font-medium text-sky-800">{job.employmentType}</span>}
+              {job.remote && <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-800">Remote</span>}
+            </div>
+            {job.salary && <p className="mt-3 text-sm font-semibold text-[#805d12]">{job.salary}</p>}
+            <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-[#52677d]">{job.snippet || "Explore the details and requirements on the original job page."}</p>
+            <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+              <span className="text-xs text-slate-500">{job.postedAt && !Number.isNaN(Date.parse(job.postedAt)) ? `Posted ${new Date(job.postedAt).toLocaleDateString()} · ${job.countryName}` : `${job.countryName || "India"} · JSearch`}</span>
+              <div className="flex shrink-0 items-center gap-3">
+                <Link to={`/global-careers/job/${job.country}/${job.id}`} state={{ job }} className="inline-flex items-center gap-1 text-sm font-semibold text-sky-700 hover:text-[#9a6d0b]">Details <ArrowRight className="h-4 w-4" /></Link>
+                {job.link && <a href={job.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-[#805d12] hover:text-sky-700">Apply <ExternalLink className="h-3.5 w-3.5" /></a>}
+              </div>
+            </div>
+          </article>
+        ))}</div>}
+        {!loadingJobs && jobs.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">{jobsError ? "Job previews are temporarily unavailable. Search Global Careers for current opportunities." : "No jobs are available for this preview right now."}</div>}
+      </div>
+
+      <div className="mt-12" aria-labelledby="home-career-countries-heading">
+        <div className="mb-5"><p className="ipnia-eyebrow">Go global</p><h3 id="home-career-countries-heading" className="mt-1 font-heading text-2xl font-bold text-[#17324d] sm:text-3xl">Explore Career Opportunities Worldwide</h3></div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+          {homeCareerCountries.filter((item) => item.code !== "NL" && item.code !== "IE").map((item) => (
+            <Link key={item.code} to={`/global-careers?query=Software+Developer&country=${item.code.toLowerCase()}`} className="group flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-md">
+              <span aria-hidden="true" className="text-3xl">{item.flag}</span><span className="text-sm font-semibold text-[#38536c] group-hover:text-sky-700">{item.name}</span><span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700">Find Jobs <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" /></span>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 const Index = () => {
   const departure = plusDaysISO(1);
 
   return (
     <div className="ipnia-page">
       <SEO
-        title="Book Flights & Hotels | IPNIA Travel"
-        description="Book flights, hotels and plan your journey with IPNIA. Search domestic and international routes, compare fares, and explore IPNIA's complete travel ecosystem."
+        title="Book Travel & Find Jobs Worldwide | IPNIA"
+        description="Book flights and hotels, plan your journey, and explore real international job opportunities through IPNIA Global Careers."
         path="/"
-        keywords="IPNIA flights, book hotels India, flight search, hotel booking, travel booking IPNIA"
+        keywords="IPNIA flights, book hotels India, flight search, hotel booking, international jobs, jobs worldwide, Global Careers IPNIA"
         image="/assets/destinations/hero-travel.jpg"
         jsonLd={[
           {
@@ -165,6 +328,8 @@ const Index = () => {
           </div>
         </div>
       </section>
+
+      <HomeGlobalCareersSection />
 
       <section className="ipnia-section py-12 md:py-16">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">

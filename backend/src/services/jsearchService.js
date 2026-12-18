@@ -40,8 +40,8 @@ function normalizeJob(raw, country) {
   const link = safeHttpsUrl(raw?.job_apply_link || raw?.apply_options?.[0]?.apply_link);
   if (!id || !title || !link) return null;
   const cityState = [raw?.job_city, raw?.job_state].filter(Boolean).join(", ");
-  const min = Number.isFinite(Number(raw?.job_min_salary)) ? Number(raw.job_min_salary) : null;
-  const max = Number.isFinite(Number(raw?.job_max_salary)) ? Number(raw.job_max_salary) : null;
+  const min = raw?.job_min_salary != null && raw.job_min_salary !== "" && Number.isFinite(Number(raw.job_min_salary)) ? Number(raw.job_min_salary) : null;
+  const max = raw?.job_max_salary != null && raw.job_max_salary !== "" && Number.isFinite(Number(raw.job_max_salary)) ? Number(raw.job_max_salary) : null;
   const salaryText = cleanText(raw?.job_salary_string || raw?.job_salary, 300);
   const salary = salaryText || (min != null && max != null ? `${min.toLocaleString()}–${max.toLocaleString()}${raw?.job_salary_period ? ` ${raw.job_salary_period}` : ""}` : min != null ? `${min.toLocaleString()}+${raw?.job_salary_period ? ` ${raw.job_salary_period}` : ""}` : "");
   return {

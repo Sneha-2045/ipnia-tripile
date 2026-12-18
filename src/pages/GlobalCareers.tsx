@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft, ArrowRight, BriefcaseBusiness, Bookmark, BookmarkCheck, Building2,
@@ -173,11 +173,15 @@ export default function GlobalCareers() {
 function GlobalCareersSearchPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const routeLocation = useLocation();
+  const initialParams = new URLSearchParams(routeLocation.search);
+  const [initialQuery] = useState(() => initialParams.get("query") || initialParams.get("keywords") || "");
+  const appliedRouteSearch = useRef("");
   const [countries, setCountries] = useState<GlobalCareerCountry[]>(fallbackCountries);
-  const [titleSelection, setTitleSelection] = useState("");
-  const [keywords, setKeywords] = useState("");
-  const [country, setCountry] = useState("IN");
-  const [location, setLocation] = useState("");
+  const [titleSelection, setTitleSelection] = useState(initialQuery ? "Other" : "");
+  const [keywords, setKeywords] = useState(initialQuery);
+  const [country, setCountry] = useState((initialParams.get("country") || "IN").toUpperCase());
+  const [location, setLocation] = useState(initialParams.get("location") || "");
   const [page, setPage] = useState(1);
   const [employment, setEmployment] = useState("");
   const [requirements, setRequirements] = useState<string[]>([]);
@@ -236,6 +240,31 @@ function GlobalCareersSearchPage() {
       setSearchError(error instanceof Error ? error.message : "Job search is temporarily unavailable.");
     } finally { setSearching(false); }
   };
+
+  useEffect(() => {
+    const params = new URLSearchParams(routeLocation.search);
+    const query = params.get("query") || params.get("keywords") || "";
+    if (!query || appliedRouteSearch.current === routeLocation.search) return;
+    appliedRouteSearch.current = routeLocation.search;
+    const selectedCountry = (params.get("country") || "IN").toUpperCase();
+    const selectedLocation = params.get("location") || "";
+    const employmentTypes = (params.get("employment_types") || "").split(",").filter(Boolean);
+    const jobRequirements = (params.get("job_requirements") || "").split(",").filter(Boolean);
+    const datePosted = params.get("date_posted") || "";
+    const remoteOnly = params.get("work_from_home") === "true";
+    const radius = params.get("radius") || "";
+    const publishers = params.get("exclude_job_publishers") || "";
+    const numPages = Number(params.get("num_pages") || 1);
+    const cursor = params.get("cursor") || undefined;
+    const fields = params.get("fields") || undefined;
+    setKeywords(query); setTitleSelection("Other"); setCountry(selectedCountry); setLocation(selectedLocation);
+    setEmployment(employmentTypes[0] || ""); setRequirements(jobRequirements); setDatePosted(datePosted);
+    setRemoteOnly(remoteOnly); setRadius(radius); setExcludedPublishers(publishers); setSearching(true); setSearchError(""); setActiveTab("search");
+    void searchGlobalCareers({ keywords: query, country: selectedCountry, location: selectedLocation, cursor, num_pages: Number.isInteger(numPages) && numPages >= 1 && numPages <= 20 ? numPages : 1, date_posted: datePosted || undefined, work_from_home: remoteOnly, employment_types: employmentTypes.length ? employmentTypes : undefined, job_requirements: jobRequirements.length ? jobRequirements : undefined, radius: radius ? Number(radius) : undefined, exclude_job_publishers: publishers || undefined, fields })
+      .then((result) => { setPage(1); setCursorStack([]); setSearchResult(result); })
+      .catch((error) => { setSearchResult(null); setSearchError(error instanceof Error ? error.message : "Job search is temporarily unavailable."); })
+      .finally(() => setSearching(false));
+  }, [routeLocation.search]);
 
   const visibleJobs = useMemo(() => searchResult?.jobs || [], [searchResult]);
 
