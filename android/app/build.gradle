@@ -1,14 +1,29 @@
 apply plugin: 'com.android.application'
 
+def releaseProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withInputStream { releaseProperties.load(it) }
+}
+def releaseValue = { String key ->
+    (System.getenv(key) ?: releaseProperties.getProperty(key) ?: '').trim()
+}
+def releaseStorePath = releaseValue('IPNIA_RELEASE_STORE_FILE')
+def releaseStoreFile = releaseStorePath ? (file(releaseStorePath).isAbsolute() ? file(releaseStorePath) : rootProject.file(releaseStorePath)) : null
+def releaseStorePassword = releaseValue('IPNIA_RELEASE_STORE_PASSWORD')
+def releaseKeyAlias = releaseValue('IPNIA_RELEASE_KEY_ALIAS')
+def releaseKeyPassword = releaseValue('IPNIA_RELEASE_KEY_PASSWORD')
+def hasReleaseSigning = releaseStoreFile != null && releaseStoreFile.exists() && releaseStorePassword && releaseKeyAlias && releaseKeyPassword
+
 android {
     namespace = "ipnia.com"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "ipnia.com"
+        applicationId "com.ipnia.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "1.0"
+        versionName "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +31,31 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile releaseStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+if (!hasReleaseSigning) {
+    tasks.configureEach { task ->
+        if (task.name in ['bundleRelease', 'signReleaseBundle', 'assembleRelease']) {
+            task.doFirst {
+                throw new GradleException('Release signing is not configured. Set IPNIA_RELEASE_STORE_FILE, IPNIA_RELEASE_STORE_PASSWORD, IPNIA_RELEASE_KEY_ALIAS and IPNIA_RELEASE_KEY_PASSWORD in android/local.properties (ignored by Git) or the build environment before creating a release artifact.')
+            }
         }
     }
 }
