@@ -2,7 +2,7 @@
  * Backend API base URL for the IPNIA frontend.
  * Never falls back to localhost — production must call the Render API.
  */
-const PRODUCTION_API_URL = "https://ipnia-tripile.onrender.com";
+const PRODUCTION_API_URL = "https://ipnia-tripile-p1c1.onrender.com";
 
 function isLocalhostUrl(url: string) {
   try {

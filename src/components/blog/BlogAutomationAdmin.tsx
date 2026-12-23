@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Activity, Bot, Check, LoaderCircle, RefreshCw, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import IntegrationStatus from "./IntegrationStatus";
 import {
   deleteBlog, generateBlogs, getBlogAdminDashboard, getBlogAdminLogs, getBlogAdminPosts,
   getBlogOllamaStatus, updateBlog, updateBlogAutomation, updateBlogStatus,
@@ -92,6 +93,7 @@ export default function BlogAutomationAdmin() {
   return <section className="mt-8 rounded-2xl border border-[#e2b552]/30 bg-[#0c1a2e] p-5 sm:p-7">
     <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[.2em] text-[#f0ca72]">Content operations</p><h2 className="mt-2 font-heading text-3xl font-bold text-white">Blog Automation</h2><p className="mt-2 max-w-2xl text-sm text-white/65">Generate and review travel articles with the configured self-hosted Ollama model.</p></div><Button type="button" variant="outline" onClick={() => void refresh()} disabled={loading} className="border-white/25 text-white hover:bg-white/10 hover:text-white"><RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`}/>Refresh</Button></div>
     {message && <p role="status" className="mt-4 rounded-xl border border-[#e2b552]/25 bg-white/5 p-3 text-sm text-[#f0ca72]">{message}</p>}
+    <IntegrationStatus />
     <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[
       ["Blogs generated", dashboard?.totalGenerated ?? 0], ["Published", dashboard?.totalPublished ?? 0], ["Failed generations", dashboard?.failedGenerations ?? 0], ["Today / daily target", `${dashboard?.blogsPublishedToday ?? 0} / ${dashboard?.dailyTarget ?? 3}`],
     ].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-white/10 bg-white/5 p-4"><p className="text-xs text-white/55">{label}</p><p className="mt-1 text-2xl font-bold text-white">{value}</p></div>)}</div>

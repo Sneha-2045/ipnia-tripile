@@ -25,23 +25,24 @@ async function askGemini(prompt, trip) {
   });
   if (!response.ok) {
     const providerError = await response.json().catch(() => ({}));
-    const providerMessage = String(providerError?.error?.message || "").slice(0, 500);
     const providerStatus = Number(response.status);
     // Keep credentials and request payloads out of logs; provider error details help diagnose
     // invalid keys, disabled APIs, request configuration, and quota failures.
     console.error("[itinerary] Gemini request failed", {
       status: providerStatus,
       code: providerError?.error?.status || null,
-      message: providerMessage,
     });
     if (providerStatus === 401 || providerStatus === 403) {
       throw Object.assign(new Error("Gemini rejected the server API key or its permissions. Check GEMINI_API_KEY and Generative Language API access in the backend environment."), { status: 503 });
+    }
+    if (providerStatus === 402) {
+      throw Object.assign(new Error("Gemini billing or available credits need attention. Check the Google AI project billing configuration."), { status: 503 });
     }
     if (providerStatus === 429) {
       throw Object.assign(new Error("Gemini API quota or rate limit reached. Check the Google AI Studio quota and billing for this API key."), { status: 503 });
     }
     if (providerStatus === 400) {
-      throw Object.assign(new Error(`Gemini rejected the planner request: ${providerMessage || "invalid request"}`), { status: 502 });
+      throw Object.assign(new Error("Gemini rejected the planner request. Check the planner configuration."), { status: 502 });
     }
     throw Object.assign(new Error("Gemini is temporarily unavailable. Check the IPNIA API logs for the provider status."), { status: 502 });
   }

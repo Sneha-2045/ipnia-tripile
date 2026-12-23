@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/sitemaps/sitemap-blog-live.xml",
-      "destination": "https://ipnia-tripile.onrender.com/api/blog/sitemap.xml"
+      "destination": "https://ipnia-tripile-p1c1.onrender.com/api/blog/sitemap.xml"
     },
     { "source": "/(.*)", "destination": "/index.html" }
   ]

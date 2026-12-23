@@ -1,3 +1,5 @@
+import { getApiBase } from "@/lib/apiBase";
+
 // AI Service for Chatbot Integration
 // This service handles communication with Google Gemini AI
 
@@ -20,111 +22,19 @@ interface ChatContext {
 }
 
 class AIService {
-  private apiKey: string;
-  private baseUrl: string;
-
-  constructor() {
-    this.apiKey = import.meta.env.VITE_GEMINI_API_KEY || '';
-    this.baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent';
-  }
-
-  // Get AI response using Google Gemini API
   async getAIResponse(userInput: string, context?: ChatContext): Promise<AIResponse> {
-    if (!this.apiKey) {
-      // Fallback to local response if no API key
-      return this.getLocalResponse(userInput);
-    }
-
     try {
-      // Prepare the conversation history for Gemini
-      const conversationHistory = context?.messages || [];
-      
-      // Create the system prompt
-      const systemPrompt = `You are IPNIA's AI assistant, a helpful and knowledgeable guide for students interested in AI courses. 
-      
-      About IPNIA:
-      - We offer AI courses in Law, Technology, Medicine, Finance, HR, Business, and Architecture
-      - Three programs: Online Immersion ($99), India Immersion ($999), Global Exposure ($9999)
-      - India and Global programs include on-site internships with accommodation and meals
-      - All programs provide certificates and lifetime course access
-      - Scholarships available for deserving candidates
-      
-      Your role:
-      - Help students choose the right course based on their background
-      - Provide detailed information about programs, pricing, and benefits
-      - Guide them through the application process
-      - Be friendly, professional, and encouraging
-      - Keep responses concise but informative (2-3 sentences max)
-      - Always mention specific prices and program names when relevant
-      
-      Respond in a conversational, helpful manner.`;
-
-      // Build the conversation for Gemini
-      const contents = [
-        {
-          parts: [{ text: systemPrompt }]
-        },
-        ...conversationHistory.map(msg => ({
-          parts: [{ text: msg.content }]
-        })),
-        {
-          parts: [{ text: userInput }]
-        }
-      ];
-
-      const response = await fetch(`${this.baseUrl}?key=${this.apiKey}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          contents,
-          generationConfig: {
-            temperature: 0.7,
-            topK: 40,
-            topP: 0.95,
-            maxOutputTokens: 300,
-          },
-          safetySettings: [
-            {
-              category: "HARM_CATEGORY_HARASSMENT",
-              threshold: "BLOCK_MEDIUM_AND_ABOVE"
-            },
-            {
-              category: "HARM_CATEGORY_HATE_SPEECH",
-              threshold: "BLOCK_MEDIUM_AND_ABOVE"
-            },
-            {
-              category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
-              threshold: "BLOCK_MEDIUM_AND_ABOVE"
-            },
-            {
-              category: "HARM_CATEGORY_DANGEROUS_CONTENT",
-              threshold: "BLOCK_MEDIUM_AND_ABOVE"
-            }
-          ]
-        })
+      const response = await fetch(`${getApiBase()}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: userInput, history: context?.messages || [] }),
+        signal: AbortSignal.timeout(30000),
       });
-
-      if (!response.ok) {
-        throw new Error(`Gemini API request failed: ${response.status}`);
-      }
-
+      if (!response.ok) throw new Error("Chat service unavailable");
       const data = await response.json();
-      
-      if (data.candidates && data.candidates[0] && data.candidates[0].content) {
-        const aiText = data.candidates[0].content.parts[0].text;
-        return {
-          text: aiText,
-          confidence: 0.9
-        };
-      } else {
-        throw new Error('Invalid response format from Gemini API');
-      }
-
-    } catch (error) {
-      console.error('Gemini API Error:', error);
-      // Fallback to local response
+      if (typeof data.text !== "string" || !data.text) throw new Error("Invalid chat response");
+      return { text: data.text, confidence: 0.9 };
+    } catch {
       return this.getLocalResponse(userInput);
     }
   }

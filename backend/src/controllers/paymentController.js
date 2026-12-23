@@ -10,7 +10,7 @@ const {
 } = require("../services/cashfreeService");
 
 /** Production public API host — Cashfree notify_url must be HTTPS (never localhost). */
-const PRODUCTION_API_PUBLIC_URL = "https://ipnia-tripile.onrender.com";
+const PRODUCTION_API_PUBLIC_URL = "https://ipnia-tripile-p1c1.onrender.com";
 
 function generateIpniaOrderId() {
   const stamp = Date.now().toString(36).toUpperCase();

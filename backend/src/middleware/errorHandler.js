@@ -1,3 +1,5 @@
+const { safeError } = require("../config/safeError");
+
 function notFoundHandler(req, res, next) {
   res.status(404).json({
     success: false,
@@ -7,13 +9,13 @@ function notFoundHandler(req, res, next) {
 
 function errorHandler(err, req, res, next) {
   const status = err.status || err.statusCode || 500;
-  const message = err.message || "Internal server error";
+  const message = safeError(err).message || "Internal server error";
 
   // Never log secrets
   console.error("[error]", {
     status,
     message,
-    path: req.originalUrl,
+    path: req.path,
     method: req.method,
   });
 

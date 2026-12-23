@@ -10,6 +10,9 @@ const itineraryRoutes = require("./routes/itineraryRoutes");
 const careerRoutes = require("./routes/careerRoutes");
 const blogRoutes = require("./routes/blogRoutes");
 const globalCareerRoutes = require("./routes/globalCareerRoutes");
+const adminRoutes = require("./routes/adminRoutes");
+const chatRoutes = require("./routes/chatRoutes");
+const { integrationStatus } = require("./config/integrationStatus");
 const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
 
 function createApp({ getReadiness = () => ({ ready: false, database: "unknown" }) } = {}) {
@@ -29,7 +32,9 @@ function createApp({ getReadiness = () => ({ ready: false, database: "unknown" }
     process.env.FRONTEND_URL || "https://ipnia.com",
     "https://www.ipnia.com",
     process.env.FRONTEND_DEV_URL || "http://localhost:8080",
-  ].filter(Boolean);
+  ].filter(Boolean).map((origin) => {
+    try { return new URL(origin).origin; } catch { return origin; }
+  });
 
   app.use(
     cors({
@@ -67,6 +72,7 @@ function createApp({ getReadiness = () => ({ ready: false, database: "unknown" }
       status: ready ? "ready" : "not_ready",
       service: "IPNIA API",
       database,
+      integrations: Object.fromEntries(Object.entries(integrationStatus()).map(([name, value]) => [name, value.configured ? "configured" : "missing"])),
     });
   });
 
@@ -78,6 +84,8 @@ function createApp({ getReadiness = () => ({ ready: false, database: "unknown" }
   app.use("/api/careers", careerRoutes);
   app.use("/api/global-careers", globalCareerRoutes);
   app.use("/api/blog", blogRoutes);
+  app.use("/api/admin", adminRoutes);
+  app.use("/api/chat", chatRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
