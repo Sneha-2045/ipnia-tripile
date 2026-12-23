@@ -1,5 +1,15 @@
 # IPNIA Payment API (Cashfree + MongoDB Atlas)
 
+## Render deployment
+
+For the existing `ipnia-tripile` web service, set the root directory to `backend`, the build command to `npm ci && npm run build`, the start command to `npm start`, and the health check path to `/health`. The root `render.yaml` records these settings for Blueprint users. A dashboard-managed service must be updated in its own settings.
+
+Keep the existing production environment values in Render. The backend requires `MONGODB_URI`, `CASHFREE_CLIENT_ID`, and `CASHFREE_CLIENT_SECRET`. Retain the configured `CASHFREE_ENV`, webhook settings and all other integration variables. Render supplies `PORT` automatically. Atlas must allow connections from the service's outbound addresses and the database user must have the required permissions.
+
+`/health` returns 200 only after MongoDB connects and Cashfree configuration validates. It returns 503 while unready or disconnected. `/health/live` checks HTTP liveness only. Neither endpoint issues a database query. Startup logs include stage durations and redacted errors. Secondary JSearch indexes initialize in the background and log failures separately.
+
+Verify a deployment by checking the startup logs for `Health endpoint ready` and requesting `/health`. If MongoDB fails, check the Atlas network access list, database user credentials and URI in the Render environment. Do not paste credentials into logs or support tickets.
+
 ## Careers recruitment API
 
 The careers feature uses MongoDB collections `careerjobs` and `careerapplications`.

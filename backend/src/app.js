@@ -12,7 +12,7 @@ const blogRoutes = require("./routes/blogRoutes");
 const globalCareerRoutes = require("./routes/globalCareerRoutes");
 const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
 
-function createApp() {
+function createApp({ getReadiness = () => ({ ready: false, database: "unknown" }) } = {}) {
   const app = express();
 
   app.set("trust proxy", 1);
@@ -57,10 +57,16 @@ function createApp() {
   );
   app.use(express.urlencoded({ extended: true }));
 
+  app.get("/health/live", (req, res) => {
+    res.json({ status: "alive", service: "IPNIA API" });
+  });
+
   app.get("/health", (req, res) => {
-    res.status(200).json({
-      status: "ok",
+    const { ready, database } = getReadiness();
+    res.status(ready ? 200 : 503).json({
+      status: ready ? "ready" : "not_ready",
       service: "IPNIA API",
+      database,
     });
   });
 

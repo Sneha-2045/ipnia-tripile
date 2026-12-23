@@ -1,51 +1,124 @@
-require("dotenv").config();
+const { performance } = require("node:perf_hooks");
+const { safeError } = require("./config/safeError");
 
-const { createApp } = require("./app");
-const { connectDatabase, disconnectDatabase } = require("./config/database");
-const { startBlogAutomationScheduler, stopBlogAutomationScheduler } = require("./services/blogScheduler");
+const bootStarted = performance.now();
+let server;
+let database;
+let scheduler;
+let initialized = false;
+let shuttingDown = false;
+let startupDeadline;
 
-const PORT = Number(process.env.PORT) || 5000;
+function log(event, details = {}) {
+  console.info("[STARTUP]", JSON.stringify({
+    event,
+    elapsedMs: Math.round(performance.now() - bootStarted),
+    ...details,
+  }));
+}
 
-async function start() {
+async function stage(name, operation) {
+  const started = performance.now();
   try {
-    if (!process.env.MONGODB_URI) {
-      throw new Error("MONGODB_URI is missing. Copy .env.example to .env and configure it.");
-    }
-
-    await connectDatabase(process.env.MONGODB_URI);
-
-    // Quota and cache expiration must work the same way on every backend instance.
-    await Promise.all([
-      require("./models/JSearchMonthlyUsage").createIndexes(),
-      require("./models/JSearchSearchCache").createIndexes(),
-    ]);
-
-    // Validate Cashfree config early (throws if missing)
-    require("./config/cashfree").getCashfreeConfig();
-
-    const app = createApp();
-    const server = app.listen(PORT, () => {
-      console.log(`[server] IPNIA Payment API listening on port ${PORT}`);
-      console.log(`[server] Health: http://localhost:${PORT}/health`);
-      console.log(`[server] Cashfree env: ${process.env.CASHFREE_ENV || "sandbox"}`);
-    });
-    startBlogAutomationScheduler();
-
-    const shutdown = async (signal) => {
-      console.log(`[server] ${signal} received. Shutting down...`);
-      stopBlogAutomationScheduler();
-      server.close(async () => {
-        await disconnectDatabase();
-        process.exit(0);
-      });
-    };
-
-    process.on("SIGINT", () => shutdown("SIGINT"));
-    process.on("SIGTERM", () => shutdown("SIGTERM"));
-  } catch (err) {
-    console.error("[server] Failed to start:", err.message);
-    process.exit(1);
+    const result = await operation();
+    log(name, { durationMs: Math.round(performance.now() - started) });
+    return result;
+  } catch (error) {
+    console.error("[STARTUP]", JSON.stringify({
+      event: name + " failed",
+      durationMs: Math.round(performance.now() - started),
+      error: safeError(error),
+    }));
+    throw error;
   }
 }
 
-start();
+async function shutdown(exitCode, reason) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  initialized = false;
+  clearTimeout(startupDeadline);
+  console.info("[server] Shutting down", { reason, exitCode });
+  scheduler?.stopBlogAutomationScheduler();
+  const deadline = setTimeout(() => process.exit(exitCode || 1), 10000);
+  try {
+    if (server?.listening) {
+      await new Promise((resolve) => {
+        server.close(resolve);
+        server.closeIdleConnections?.();
+      });
+    }
+    await database?.disconnectDatabase();
+  } catch (error) {
+    console.error("[server] Shutdown failed", safeError(error));
+    exitCode = 1;
+  } finally {
+    clearTimeout(deadline);
+    process.exit(exitCode);
+  }
+}
+
+function fatal(error, reason) {
+  console.error("[server] " + reason, safeError(error));
+  void shutdown(1, reason);
+}
+
+process.on("uncaughtException", (error) => fatal(error, "Uncaught exception"));
+process.on("unhandledRejection", (error) => fatal(error, "Unhandled rejection"));
+process.on("SIGINT", () => void shutdown(0, "SIGINT"));
+process.on("SIGTERM", () => void shutdown(0, "SIGTERM"));
+
+async function start() {
+  log("Backend process started");
+  startupDeadline = setTimeout(() => {
+    fatal(new Error("Startup exceeded 45 seconds; check the last startup stage"), "Startup deadline exceeded");
+  }, 45000);
+  require("dotenv").config({ quiet: true });
+  log("Environment loaded");
+
+  const port = Number(process.env.PORT || 5000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("PORT must be an integer between 1 and 65535");
+  }
+
+  database = require("./config/database");
+  scheduler = require("./services/blogScheduler");
+  const app = await stage("Routes registered", () => require("./app").createApp({
+    getReadiness: () => {
+      const status = database.databaseStatus();
+      return { ready: initialized && !shuttingDown && status === "connected", database: status };
+    },
+  }));
+
+  await stage("Express server listening", () => new Promise((resolve, reject) => {
+    server = app.listen(port, "0.0.0.0");
+    server.once("error", reject);
+    server.once("listening", () => {
+      server.removeListener("error", reject);
+      resolve();
+    });
+  }));
+
+  if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI is required");
+  log("MongoDB connection starting");
+  await stage("MongoDB connected", () => database.connectDatabase(process.env.MONGODB_URI));
+  await stage("Cashfree configuration validated", () => require("./config/cashfree").getCashfreeConfig());
+
+  if (shuttingDown) return;
+  initialized = true;
+  clearTimeout(startupDeadline);
+  log("Health endpoint ready", { port, host: "0.0.0.0" });
+
+  // These indexes improve cache cleanup and lookup performance. The document
+  // _id indexes already exist, so building secondary indexes need not delay readiness.
+  void stage("JSearch indexes initialized", () => Promise.all([
+    require("./models/JSearchMonthlyUsage").createIndexes(),
+    require("./models/JSearchSearchCache").createIndexes(),
+  ])).catch((error) => {
+    console.error("[server] Background index initialization failed", safeError(error));
+  });
+
+  scheduler.startBlogAutomationScheduler();
+}
+
+start().catch((error) => fatal(error, "Startup failed"));
