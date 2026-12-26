@@ -1,5 +1,5 @@
 import type { DuffelSegment, DuffelSlice, NormalizedFlightOffer } from "@/types/duffelFlight";
-import { formatCabinLabel, formatMoney } from "@/services/flightSearchApi";
+import { formatCabinLabel, formatFlightInr } from "@/services/flightSearchApi";
 import { Button } from "@/components/ui/button";
 import { memo } from "react";
 
@@ -174,16 +174,16 @@ export const FlightOfferCard = memo(function FlightOfferCard({
           <div className="lg:text-right">
             <p className="text-sm text-white/50">Total</p>
             <p className="font-heading text-3xl font-bold text-[#e2b552]">
-              {formatMoney(offer.totalAmount, offer.totalCurrency)}
+              {formatFlightInr(offer)}
             </p>
-            <p className="text-xs text-white/40">Provider currency · {offer.priceSource}</p>
+            <p className="text-xs text-white/40">{offer.inrDisplay?.estimated ? <>Estimated in INR · <a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Rates by ExchangeRate-API</a></> : "INR"}</p>
             {offer.baseAmount != null && (
               <p className="mt-1 text-xs text-white/40">
-                Base {formatMoney(offer.baseAmount, offer.baseCurrency || offer.totalCurrency)}
+                Base {formatFlightInr(offer, "base")}
               </p>
             )}
             {offer.taxAmount != null && (
-              <p className="text-xs text-white/40">Tax {formatMoney(offer.taxAmount, offer.taxCurrency || offer.totalCurrency)}</p>
+              <p className="text-xs text-white/40">Tax {formatFlightInr(offer, "tax")}</p>
             )}
             <p className="text-xs text-white/40">Duffel total includes taxes</p>
           </div>

@@ -1,5 +1,6 @@
 const { getDuffelConfig } = require("../config/duffel");
 const { mapDuffelOfferToFlight } = require("./mapDuffelOffer");
+const { addInrDisplay } = require("./flightInrDisplay");
 const { randomUUID } = require("node:crypto");
 let featuredDealsCache = null;
 let featuredDealsExpiresAt = 0;
@@ -181,7 +182,7 @@ async function streamBatchOfferRequest(searchParams, { signal, onBatch }) {
       providerOfferCount += batchOffers.length;
       const normalized = batchOffers.map(mapDuffelOfferToFlight).filter((flight) => flight && flight.id);
       mappedOfferCount += normalized.length;
-      const mapped = normalized.filter((flight) => !seen.has(flight.id));
+      const mapped = await addInrDisplay(normalized.filter((flight) => !seen.has(flight.id)));
       mapped.forEach((flight) => seen.add(flight.id));
       if (mapped.length) {
         totalOffers += mapped.length;
@@ -381,7 +382,7 @@ async function createOfferRequest(searchParams) {
 
   const data = payload?.data || {};
   const rawOffers = Array.isArray(data.offers) ? data.offers : [];
-  const flights = rawOffers.map(mapDuffelOfferToFlight).filter(Boolean);
+  const flights = await addInrDisplay(rawOffers.map(mapDuffelOfferToFlight).filter(Boolean));
 
   console.info("[duffel] offer_request ok", {
     searchId,
@@ -467,6 +468,9 @@ async function getFeaturedFlightDeals() {
             const response = await createOfferRequest(request);
             const offers = response.liveMode
               ? response.flights.filter((offer) => offer.liveMode).sort((a, b) => {
+                if (a.inrDisplay?.total != null && b.inrDisplay?.total != null) return Number(a.inrDisplay.total) - Number(b.inrDisplay.total);
+                if (a.inrDisplay?.total != null) return -1;
+                if (b.inrDisplay?.total != null) return 1;
                 if (a.providerCurrency !== b.providerCurrency) return a.providerCurrency.localeCompare(b.providerCurrency);
                 return Number(a.providerAmount) - Number(b.providerAmount);
               })
@@ -502,6 +506,7 @@ async function getFeaturedFlightDeals() {
     }
     const monthlyDeals = Array.from(monthlyGroups.values()).map((group) => {
       const cheapest = group.checked.sort((a, b) => {
+        if (a.offer.inrDisplay?.total != null && b.offer.inrDisplay?.total != null) return Number(a.offer.inrDisplay.total) - Number(b.offer.inrDisplay.total);
         if (a.offer.providerCurrency !== b.offer.providerCurrency) return a.offer.providerCurrency.localeCompare(b.offer.providerCurrency);
         return Number(a.offer.providerAmount) - Number(b.offer.providerAmount);
       })[0];

@@ -5,7 +5,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { NormalizedFlightOffer } from "@/types/duffelFlight";
-import { formatCabinLabel, formatDateTimeLocal, formatMoney } from "@/services/flightSearchApi";
+import { formatCabinLabel, formatDateTimeLocal, formatFlightInr } from "@/services/flightSearchApi";
 
 export function FlightOfferDetailsModal({
   offer,
@@ -149,15 +149,15 @@ export function FlightOfferDetailsModal({
               Price
             </h3>
             {offer.baseAmount != null && (
-              <p>Base: {formatMoney(offer.baseAmount, offer.baseCurrency || offer.totalCurrency)}</p>
+              <p>Base: {formatFlightInr(offer, "base")}</p>
             )}
             {offer.taxAmount != null && (
-              <p>Taxes: {formatMoney(offer.taxAmount, offer.taxCurrency || offer.totalCurrency)}</p>
+              <p>Taxes: {formatFlightInr(offer, "tax")}</p>
             )}
             <p className="text-lg font-bold text-[#805d12]">
-              Total: {formatMoney(offer.totalAmount, offer.totalCurrency)}
+              Total: {formatFlightInr(offer)}
             </p>
-            <p>Currency: {offer.totalCurrency}</p>
+            <p>INR {offer.inrDisplay?.estimated && <>estimate · <a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Rates by ExchangeRate-API</a></>}</p>
           </section>
 
           <section>

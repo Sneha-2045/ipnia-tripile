@@ -1,4 +1,5 @@
 import type { NormalizedFlightOffer } from "@/types/duffelFlight";
+import { flightInrValue } from "@/services/flightSearchApi";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -71,7 +72,7 @@ export function applyFlightFilters(
   if (filters.maxPrice) {
     const max = Number(filters.maxPrice);
     if (Number.isFinite(max)) {
-      list = list.filter((o) => Number(o.totalAmount) <= max);
+      list = list.filter((o) => flightInrValue(o) <= max);
     }
   }
 
@@ -110,7 +111,7 @@ export function applyFlightFilters(
 
   list.sort((a, b) => {
     if (filters.sort === "cheapest") {
-      return Number(a.totalAmount || Infinity) - Number(b.totalAmount || Infinity);
+      return flightInrValue(a) - flightInrValue(b);
     }
     if (filters.sort === "fastest") {
       return (a.durationMinutes || Infinity) - (b.durationMinutes || Infinity);
@@ -206,7 +207,7 @@ export function FlightSearchFilters({
           </Select>
         </div>
         <div>
-          <Label className="text-white/60">Max price</Label>
+          <Label className="text-white/60">Max price (₹)</Label>
           <input
             type="number"
             min={0}

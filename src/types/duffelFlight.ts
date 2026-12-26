@@ -98,6 +98,7 @@ export type DuffelSlice = {
 };
 
 export type NormalizedFlightOffer = {
+  inrDisplay?: { total: string | null; base: string | null; tax: string | null; estimated: boolean; rateUpdatedAt: string | null };
   id: string;
   offerRequestId: string | null;
   liveMode: boolean;

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Clock3, Plane, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getAirportByCode } from "@/data/airports";
-import { formatMoney } from "@/services/flightSearchApi";
+import { formatFlightInr } from "@/services/flightSearchApi";
 import { getFeaturedFlightDealCards, type FlightDealCardsResponse } from "@/services/flightDealCards";
 import type { NormalizedFlightOffer } from "@/types/duffelFlight";
 
@@ -66,7 +66,7 @@ function DealCard({ offer, origin, destination, date, kind, month, cached }: {
         )}
       </div>
       <div className="mt-4 flex items-end justify-between gap-2 border-t border-[#d9e3ef] pt-4">
-        <div><p className="text-[10px] uppercase tracking-wider text-[#64758a]">{kind === "monthly" ? "Lowest checked fare" : "Available fare"}</p><p className="mt-0.5 text-2xl font-extrabold text-[#9a6d0b]">{formatMoney(offer.providerAmount, offer.providerCurrency)}</p></div>
+        <div><p className="text-[10px] uppercase tracking-wider text-[#64758a]">{kind === "monthly" ? "Lowest checked fare" : "Available fare"}</p><p className="mt-0.5 text-2xl font-extrabold text-[#9a6d0b]">{formatFlightInr(offer)}</p>{offer.inrDisplay?.estimated && <p className="text-xs text-[#64758a]">Estimate · <a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Rates by ExchangeRate-API</a></p>}</div>
         <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#17365a] group-hover:text-[#9a6d0b]">{kind === "monthly" ? "Explore Flights" : "View Flight"}<ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></span>
       </div>
       <p className="mt-3 text-[10px] text-[#64758a]">{cached ? "Cached offer" : "Price verified"} · checked {new Date(offer.priceVerifiedAt).toLocaleString()}</p>

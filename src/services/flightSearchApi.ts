@@ -1,4 +1,4 @@
-import type { FlightSearchRequest, FlightSearchResponse } from "@/types/duffelFlight";
+import type { FlightSearchRequest, FlightSearchResponse, NormalizedFlightOffer } from "@/types/duffelFlight";
 import { getFlightSearchUrl } from "@/lib/apiBase";
 
 export async function searchFlightsViaApi(
@@ -56,6 +56,20 @@ export async function searchFlightsViaApi(
     flights: Array.isArray(data.flights) ? data.flights : [],
     meta: data.meta,
   };
+}
+
+export function formatFlightInr(offer: NormalizedFlightOffer, part: "total" | "base" | "tax" = "total") {
+  const amount = offer.inrDisplay?.[part];
+  if (amount != null) return formatMoney(amount, "INR");
+  const sourceAmount = part === "total" ? offer.totalAmount : part === "base" ? offer.baseAmount : offer.taxAmount;
+  const sourceCurrency = part === "total" ? offer.totalCurrency : part === "base" ? offer.baseCurrency || offer.totalCurrency : offer.taxCurrency || offer.totalCurrency;
+  if (sourceCurrency === "INR") return formatMoney(sourceAmount, "INR");
+  return "INR estimate unavailable";
+}
+
+export function flightInrValue(offer: NormalizedFlightOffer) {
+  const value = offer.inrDisplay?.total ?? (offer.totalCurrency === "INR" ? offer.totalAmount : null);
+  return value == null || !Number.isFinite(Number(value)) ? Infinity : Number(value);
 }
 
 export function formatMoney(amount: string | null, currency: string | null) {
