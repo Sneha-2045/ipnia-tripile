@@ -14,6 +14,7 @@ function isLocalhostUrl(url: string) {
 }
 
 export function getApiBase(): string {
+  if (import.meta.env.DEV && import.meta.env.VITE_LOCAL_API_PROXY === "true") return "";
   const raw = String(import.meta.env.VITE_API_URL || "").trim();
   const match = raw.match(/https?:\/\/[^\s|]+/i);
   let base = (match?.[0] || raw || PRODUCTION_API_URL).replace(/\/$/, "");

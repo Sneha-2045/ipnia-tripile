@@ -8,6 +8,9 @@ export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
     port: 8080,
+    proxy: process.env.VITE_LOCAL_API_PROXY === "true" ? {
+      "/api": { target: process.env.VITE_LOCAL_API_TARGET || "http://127.0.0.1:5000", changeOrigin: true },
+    } : undefined,
   },
   plugins: [
     react(),

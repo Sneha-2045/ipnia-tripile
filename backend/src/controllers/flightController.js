@@ -1,13 +1,23 @@
-const { createOfferRequest, streamBatchOfferRequest, getFeaturedFlightDeals, DuffelApiError } = require("../services/duffelService");
+const { readDeals, discoveryMetrics } = require("../services/flightDealDiscovery");
+const { createOfferRequest, streamBatchOfferRequest, DuffelApiError } = require("../services/duffelService");
 
 async function getFlightDeals(req, res, next) {
   try {
-    const deals = await getFeaturedFlightDeals();
+    const deals = await readDeals(req.query);
+    res.set("Cache-Control", "public, max-age=30");
     return res.status(200).json(deals);
   } catch (err) {
     if (err instanceof DuffelApiError) return res.status(err.status).json({ success: false, message: err.message, code: err.code });
     return next(err);
   }
+}
+
+async function getDiscoveryMetrics(req, res, next) {
+  try {
+    const metrics = await discoveryMetrics();
+    res.set("Cache-Control", "public, max-age=60");
+    return res.json({ success: true, ...metrics });
+  } catch (error) { return next(error); }
 }
 
 async function searchFlights(req, res, next) {
@@ -164,6 +174,7 @@ async function streamFlights(req, res) {
 
 module.exports = {
   getFlightDeals,
+  getDiscoveryMetrics,
   searchFlights,
   streamFlights,
 };

@@ -5,6 +5,7 @@ const bootStarted = performance.now();
 let server;
 let database;
 let scheduler;
+let flightDiscovery;
 let initialized = false;
 let shuttingDown = false;
 let startupDeadline;
@@ -40,6 +41,7 @@ async function shutdown(exitCode, reason) {
   clearTimeout(startupDeadline);
   console.info("[server] Shutting down", { reason, exitCode });
   scheduler?.stopBlogAutomationScheduler();
+  flightDiscovery?.stopFlightDiscovery();
   const deadline = setTimeout(() => process.exit(exitCode || 1), 10000);
   try {
     if (server?.listening) {
@@ -119,6 +121,8 @@ async function start() {
   });
 
   scheduler.startBlogAutomationScheduler();
+  flightDiscovery = require("./services/flightDealDiscovery");
+  flightDiscovery.startFlightDiscovery();
 }
 
 start().catch((error) => fatal(error, "Startup failed"));

@@ -19,7 +19,6 @@ import { mapDuffelOfferToSelectedFlight } from "@/lib/mapOfferToBooking";
 import { formatCabinLabel } from "@/services/flightSearchApi";
 import { searchFlightsProgressively } from "@/services/progressiveFlightSearch";
 import type { NormalizedFlightOffer } from "@/types/duffelFlight";
-import { readCachedDealSearch } from "@/services/flightDealCards";
 
 const FlightSearch = () => {
   const navigate = useNavigate();
@@ -105,17 +104,6 @@ const FlightSearch = () => {
         cabinClass: query.cabinClass,
         maxConnections: query.maxConnections,
       };
-    const cachedDeals = readCachedDealSearch(searchRequest);
-    if (cachedDeals) {
-      const cachedOffers = [...cachedDeals.flights].sort((a, b) => Number(b.id === query.preferredOfferId) - Number(a.id === query.preferredOfferId));
-      setOffers(cachedOffers);
-      setProgressCount(cachedOffers.length);
-      setRemainingBatches(0);
-      setLoading(false);
-      if (!cachedOffers.length) setError("No cached live offers remain available. Search again for current flights.");
-      return () => { active = false; controller.abort(); };
-    }
-
     searchFlightsProgressively(
       searchRequest,
       controller.signal,

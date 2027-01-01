@@ -2,10 +2,6 @@ const { getDuffelConfig } = require("../config/duffel");
 const { mapDuffelOfferToFlight } = require("./mapDuffelOffer");
 const { addInrDisplay } = require("./flightInrDisplay");
 const { randomUUID } = require("node:crypto");
-let featuredDealsCache = null;
-let featuredDealsExpiresAt = 0;
-let featuredDealsInFlight = null;
-let featuredDealsRetryAfter = 0;
 
 class DuffelApiError extends Error {
   constructor(message, { status = 502, code = "DUFFEL_ERROR", details = null } = {}) {
@@ -364,9 +360,11 @@ async function createOfferRequest(searchParams) {
       });
     }
     if (status === 429) {
+      const reset = Date.parse(response.headers.get("ratelimit-reset") || "");
       throw new DuffelApiError("Too many flight searches. Please wait a moment and try again.", {
         status: 429,
         code: "DUFFEL_RATE_LIMIT",
+        details: { retryAt: Number.isFinite(reset) ? reset : null },
       });
     }
     if (status === 400) {
@@ -420,94 +418,6 @@ async function createOfferRequest(searchParams) {
     flights,
     durationMs,
   };
-}
-
-/** Shared card-feed data: sampled future dates, grouped into real monthly and daily offers. */
-async function getFeaturedFlightDeals() {
-  const config = getDuffelConfig();
-  if (!config.isConfigured || config.isTestKey) {
-    throw new DuffelApiError("Live flight deals are not configured.", { status: 503, code: "DUFFEL_LIVE_NOT_CONFIGURED" });
-  }
-  const currentOffer = (offer) => !offer.expiresAt || new Date(offer.expiresAt).getTime() > Date.now();
-  if (featuredDealsCache && featuredDealsExpiresAt > Date.now()) {
-    const monthlyDeals = featuredDealsCache.monthlyDeals.filter((deal) => currentOffer(deal.offer));
-    const dailyDeals = featuredDealsCache.dailyDeals.map((deal) => ({ ...deal, offers: deal.offers.filter(currentOffer) })).filter((deal) => deal.offers.length);
-    if (monthlyDeals.length || dailyDeals.length || (!featuredDealsCache.monthlyDeals.length && !featuredDealsCache.dailyDeals.length)) {
-      return { ...featuredDealsCache, monthlyDeals, dailyDeals, cached: true };
-    }
-  }
-  if (featuredDealsRetryAfter > Date.now()) throw new DuffelApiError("Live flight deals are temporarily unavailable.", { status: 503, code: "DUFFEL_DEALS_RETRY_LATER" });
-  if (featuredDealsInFlight) return featuredDealsInFlight;
-
-  featuredDealsInFlight = (async () => {
-    const requests = require("./flightDealSchedule").dealSchedule();
-    if (!requests.length) throw new DuffelApiError("No flight deal routes are configured.", { status: 503, code: "DEALS_NOT_CONFIGURED" });
-
-    const results = new Array(requests.length);
-    let nextSearch = 0;
-    const workers = Array.from({ length: Math.min(2, requests.length) }, async () => {
-      while (nextSearch < requests.length) {
-        const index = nextSearch++;
-        const request = requests[index];
-        try {
-            const response = await createOfferRequest(request);
-            const offers = response.liveMode
-              ? response.flights.filter((offer) => offer.liveMode).sort((a, b) => {
-                if (a.inrDisplay?.total != null && b.inrDisplay?.total != null) return Number(a.inrDisplay.total) - Number(b.inrDisplay.total);
-                if (a.inrDisplay?.total != null) return -1;
-                if (b.inrDisplay?.total != null) return 1;
-                if (a.providerCurrency !== b.providerCurrency) return a.providerCurrency.localeCompare(b.providerCurrency);
-                return Number(a.providerAmount) - Number(b.providerAmount);
-              })
-              : [];
-            results[index] = { request, offerRequestId: response.offerRequestId, offers, error: response.liveMode ? null : "NON_LIVE_MODE" };
-        } catch (error) {
-          results[index] = { request, offerRequestId: null, offers: [], error: error.code || "DUFFEL_SEARCH_FAILED" };
-        }
-      }
-    });
-    await Promise.all(workers);
-
-    if (results.length && results.every((result) => result.error)) {
-      featuredDealsRetryAfter = Date.now() + 60000;
-      throw new DuffelApiError("Unable to load live flight deals right now.", { status: 502, code: "DUFFEL_DEALS_FAILED" });
-    }
-    const dailyDeals = [];
-    const monthlyGroups = new Map();
-    for (const result of results) {
-      if (result.error || !result.offers.length) continue;
-      const { origin, destination, departureDate, month } = result.request;
-      const offers = result.offers.slice(0, 8);
-      const groupKey = `${origin}-${destination}-${month}-${offers[0].providerCurrency}`;
-      dailyDeals.push({ origin, destination, date: departureDate, offers, offerRequestId: result.offerRequestId });
-      const group = monthlyGroups.get(groupKey) || { origin, destination, month, checked: [] };
-      group.checked.push({ date: departureDate, offer: offers[0] });
-      monthlyGroups.set(groupKey, group);
-    }
-    const monthlyDeals = Array.from(monthlyGroups.values()).map((group) => {
-      const cheapest = group.checked.sort((a, b) => {
-        if (a.offer.inrDisplay?.total != null && b.offer.inrDisplay?.total != null) return Number(a.offer.inrDisplay.total) - Number(b.offer.inrDisplay.total);
-        if (a.offer.providerCurrency !== b.offer.providerCurrency) return a.offer.providerCurrency.localeCompare(b.offer.providerCurrency);
-        return Number(a.offer.providerAmount) - Number(b.offer.providerAmount);
-      })[0];
-      return { origin: group.origin, destination: group.destination, month: group.month, searchedDates: group.checked.map((item) => item.date), date: cheapest.date, offer: cheapest.offer };
-    }).sort((a, b) => a.month.localeCompare(b.month) || a.origin.localeCompare(b.origin));
-    dailyDeals.sort((a, b) => a.date.localeCompare(b.date) || a.origin.localeCompare(b.origin) || Number(a.offers[0].providerAmount) - Number(b.offers[0].providerAmount));
-    const failedSearchCount = results.filter((result) => result.error).length;
-    const value = { success: true, liveMode: true, monthlyDeals, dailyDeals, failedSearchCount, cached: false, generatedAt: new Date().toISOString() };
-    featuredDealsCache = value;
-    featuredDealsExpiresAt = Date.now() + 30 * 60 * 1000;
-    console.info("[flight-deals] refreshed", {
-      searches: requests.length,
-      datesWithOffers: dailyDeals.length,
-      monthlyDealCount: monthlyDeals.length,
-      failedSearchCount,
-      generatedAt: value.generatedAt,
-    });
-    return value;
-  })();
-  try { return await featuredDealsInFlight; }
-  finally { featuredDealsInFlight = null; }
 }
 
 async function getOfferById(offerId) {
@@ -567,7 +477,6 @@ async function getOfferById(offerId) {
 module.exports = {
   createOfferRequest,
   streamBatchOfferRequest,
-  getFeaturedFlightDeals,
   getOfferById,
   DuffelApiError,
   mapCabinClass,

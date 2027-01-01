@@ -46,6 +46,11 @@ type Props = {
   };
 };
 
+function initialAirport(code?: string): Airport | undefined {
+  if (!code || !/^[A-Z]{3}$/.test(code)) return undefined;
+  return getAirportByCode(code) || { code, city: code, name: code, country: "" };
+}
+
 export function BookingSearchCard({ defaultMode = "flights", flightOnly = false, initialSearch }: Props) {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -55,8 +60,8 @@ export function BookingSearchCard({ defaultMode = "flights", flightOnly = false,
   const lastAirports = useMemo(() => airportsFromLastSearch(), []);
 
   const [tripType, setTripType] = useState<TripType>((initialSearch?.tripType as TripType) || (last?.tripType as TripType) || "oneway");
-  const [from, setFrom] = useState<Airport | null>(() => getAirportByCode(initialSearch?.origin) || lastAirports.from);
-  const [to, setTo] = useState<Airport | null>(() => getAirportByCode(initialSearch?.destination) || lastAirports.to);
+  const [from, setFrom] = useState<Airport | null>(() => initialSearch?.origin ? initialAirport(initialSearch.origin) || null : lastAirports.from);
+  const [to, setTo] = useState<Airport | null>(() => initialSearch?.destination ? initialAirport(initialSearch.destination) || null : lastAirports.to);
   const [departure, setDeparture] = useState(initialSearch?.departureDate || last?.departure || plusDaysISO(1));
   const [returnDate, setReturnDate] = useState(initialSearch?.returnDate || last?.returnDate || plusDaysISO(4));
   const [adults, setAdults] = useState(initialSearch ? String(initialSearch.adults) : last?.adults || "1");

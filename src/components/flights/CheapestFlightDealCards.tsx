@@ -1,127 +1,141 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Clock3, Plane, RefreshCw } from "lucide-react";
+import { ArrowRight, Plane, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getAirportByCode } from "@/data/airports";
 import { formatMoney } from "@/services/flightSearchApi";
-import { getFeaturedFlightDealCards, type FlightDealCardsResponse } from "@/services/flightDealCards";
-import type { NormalizedFlightOffer } from "@/types/duffelFlight";
+import { getDiscoveredFlightDeals, type DiscoveredDeal, type DiscoveryFeed } from "@/services/flightDealCards";
 import { flightDealLink } from "@/lib/flightDealLink";
 
-type Props = { compact?: boolean };
-
-function city(code: string) { return getAirportByCode(code)?.city || code; }
-function monthLabel(value: string) { return new Date(`${value}-01T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" }); }
-function dateLabel(value: string) { return new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); }
-function offerAirline(offer: NormalizedFlightOffer) {
-  const segment = offer.slices[0]?.segments[0];
-  return offer.primaryCarrier?.name || segment?.displayCarrier?.name || segment?.marketingCarrier?.name || "Airline";
-}
-function offerDetails(offer: NormalizedFlightOffer) {
-  const segment = offer.slices[0]?.segments[0];
-  return {
-    departure: segment?.departureTime || offer.departureTime || "Time unavailable",
-    duration: offer.durationLabel || "Duration unavailable",
-    stops: offer.stops === 0 ? "Non-stop" : `${offer.stops} stop${offer.stops === 1 ? "" : "s"}`,
-  };
-}
-function AirlineMark({ offer, airline }: { offer: NormalizedFlightOffer; airline: string }) {
-  return offer.primaryLogoUrl ? (
-    <img src={offer.primaryLogoUrl} alt={`${airline} logo`} className="h-10 w-10 rounded-xl bg-white p-1.5 object-contain" loading="lazy" />
-  ) : (
-    <span aria-label={`${airline} logo unavailable`} className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#edf3f9] text-[#17365a]"><Plane className="h-5 w-5" /></span>
-  );
+function dateLabel(value: string) {
+  return new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
-function DealCard({ offer, origin, destination, date, kind, month, cached }: {
-  offer: NormalizedFlightOffer; origin: string; destination: string; date: string;
-  kind: "monthly" | "daily"; month?: string; cached: boolean;
-}) {
-  const airline = offerAirline(offer);
-  const details = offerDetails(offer);
-  const href = flightDealLink(origin, destination, date, offer.id);
+function DealCard({ deal }: { deal: DiscoveredDeal }) {
+  const { offer } = deal;
+  const origin = offer.origin?.cityName || offer.origin?.name || deal.origin;
+  const destination = offer.destination?.cityName || offer.destination?.name || deal.destination;
   return (
-    <Link to={href} className="group flex h-full flex-col justify-between rounded-2xl border border-[#d9e3ef] bg-gradient-to-br from-white to-[#f5f8fc] p-4 shadow-[0_12px_32px_rgba(16,42,72,0.10)] transition hover:-translate-y-1 hover:border-[#d6ad45] hover:shadow-[0_18px_40px_rgba(16,42,72,0.16)] sm:p-5">
+    <Link to={flightDealLink(deal.origin, deal.destination, deal.departureDate, offer.id)}
+      className="group flex h-full flex-col justify-between rounded-2xl border border-[#d9e3ef] bg-gradient-to-br from-white to-[#f5f8fc] p-5 shadow-[0_12px_32px_rgba(16,42,72,0.10)] transition hover:-translate-y-1 hover:border-[#d6ad45]">
       <div>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <AirlineMark offer={offer} airline={airline} />
-            <div className="min-w-0"><p className="truncate font-semibold text-[#17365a]">{airline}</p><p className="text-xs text-[#64758a]">{kind === "monthly" ? monthLabel(month!) : dateLabel(date)}</p></div>
-          </div>
-          <span className="shrink-0 rounded-full border border-[#e2b552]/60 bg-[#fff7df] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#805b0b]">Cheapest fare</span>
+        <div className="flex items-start justify-between gap-2">
+          <span className="font-semibold text-[#17365a]">{deal.airline}</span>
+          <span className="rounded-full bg-[#edf3f9] px-2 py-1 text-xs text-[#51647b]">{deal.domestic ? "Domestic" : "International"}</span>
         </div>
         <div className="my-5 flex items-center justify-between gap-2">
-          <div className="min-w-0"><p className="truncate text-lg font-bold text-[#17365a]">{city(origin)}</p><p className="text-xs text-[#64758a]">{origin}</p></div>
-          <div className="flex flex-1 items-center justify-center text-[#b28619]"><span className="h-px flex-1 bg-[#cbd7e4]" /><Plane className="mx-2 h-4 w-4 shrink-0" /><span className="h-px flex-1 bg-[#cbd7e4]" /></div>
-          <div className="min-w-0 text-right"><p className="truncate text-lg font-bold text-[#17365a]">{city(destination)}</p><p className="text-xs text-[#64758a]">{destination}</p></div>
+          <div className="min-w-0"><p className="font-bold text-[#17365a]">{origin}</p><p className="text-xs text-[#64758a]" title={offer.origin?.name || undefined}>{deal.origin}{offer.origin?.name ? ` · ${offer.origin.name}` : ""}</p></div>
+          <Plane className="h-4 w-4 shrink-0 text-[#b28619]" />
+          <div className="min-w-0 text-right"><p className="font-bold text-[#17365a]">{destination}</p><p className="text-xs text-[#64758a]" title={offer.destination?.name || undefined}>{deal.destination}{offer.destination?.name ? ` · ${offer.destination.name}` : ""}</p></div>
         </div>
-        {kind === "monthly" ? (
-          <p className="rounded-xl bg-[#edf3f9] px-3 py-2 text-xs text-[#51647b]">Lowest checked fare on <span className="font-semibold text-[#17365a]">{dateLabel(date)}</span> · {details.duration} · {details.stops}</p>
-        ) : (
-          <p className="flex flex-wrap gap-x-3 gap-y-1 rounded-xl bg-[#edf3f9] px-3 py-2 text-xs text-[#51647b]"><span>{dateLabel(date)}</span><span>{details.departure}</span><span>{details.duration}</span><span>{details.stops}</span></p>
-        )}
+        <p className="rounded-xl bg-[#edf3f9] px-3 py-2 text-xs text-[#51647b]">
+          {dateLabel(deal.departureDate)} · {offer.durationLabel || "Duration unavailable"} · {offer.stopsLabel || "Stops unavailable"}
+        </p>
       </div>
-      <div className="mt-4 flex items-end justify-between gap-2 border-t border-[#d9e3ef] pt-4">
-        <div><p className="text-[10px] uppercase tracking-wider text-[#64758a]">{kind === "monthly" ? "Lowest checked fare" : "Duffel fare"}</p><p className="mt-0.5 text-2xl font-extrabold text-[#9a6d0b]">{formatMoney(offer.providerAmount, offer.providerCurrency)}</p><p className="text-xs text-[#64758a]">{offer.providerCurrency}</p></div>
-        <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#17365a] group-hover:text-[#9a6d0b]">{kind === "monthly" ? "Explore Flights" : "View Flight"}<ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></span>
+      <div className="mt-4 border-t border-[#d9e3ef] pt-4">
+        <div className="flex items-end justify-between gap-2">
+          <div><p className="text-xs text-[#64758a]">Duffel fare · {deal.currency}</p><p className="text-2xl font-extrabold text-[#9a6d0b]">{formatMoney(offer.providerAmount, deal.currency)}</p></div>
+          <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#17365a]">Search flight <ArrowRight className="h-4 w-4" /></span>
+        </div>
+        <p className="mt-2 text-[11px] text-[#64758a]">Checked {new Date(deal.checkedAt).toLocaleString()}</p>
       </div>
-      <p className="mt-3 text-[10px] text-[#64758a]">{cached ? "Cached offer" : "Price verified"} · checked {new Date(offer.priceVerifiedAt).toLocaleString()}</p>
     </Link>
   );
 }
 
-export function CheapestFlightDealCards({ compact = false }: Props) {
-  const [data, setData] = useState<FlightDealCardsResponse | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [dailyLimit, setDailyLimit] = useState(compact ? 4 : 12);
+export function CheapestFlightDealCards({ compact = false }: { compact?: boolean }) {
+  const [feed, setFeed] = useState<DiscoveryFeed | null>(null);
+  const [options, setOptions] = useState<Pick<DiscoveryFeed, "airlines" | "currencies">>({ airlines: [], currencies: [] });
+  const [type, setType] = useState("all");
+  const [sort, setSort] = useState("price");
+  const [airline, setAirline] = useState("");
+  const [currency, setCurrency] = useState("");
+  const [date, setDate] = useState("");
+  const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ page: String(page), limit: compact ? "6" : "12", sort });
+    if (compact) params.set("diverse", "true");
+    if (type !== "all") params.set("type", type);
+    if (airline) params.set("airline", airline);
+    if (currency) params.set("currency", currency);
+    if (date) params.set("date", date);
     setLoading(true);
-    setError("");
-    getFeaturedFlightDealCards().then((result) => {
-      if (!active) return;
-      setData(result);
-      setError("");
+    setError(false);
+    getDiscoveredFlightDeals(params, controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      setFeed(result);
+      setOptions({ airlines: result.airlines, currencies: result.currencies });
     }).catch(() => {
-      if (active) setError("Flight deals are temporarily unavailable. You can still search for flights.");
-    }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [attempt]);
+      if (!controller.signal.aborted) setError(true);
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [compact, type, sort, airline, currency, date, page, attempt]);
 
-  const monthlyDeals = (data?.monthlyDeals || []).slice(0, compact ? 3 : undefined);
-  const dailyDeals = (data?.dailyDeals || []).slice(0, dailyLimit);
-  const cached = Boolean(data?.cached);
-
+  function change(setter: (value: string) => void, value: string) {
+    setter(value);
+    setPage(1);
+  }
+  const selectClass = "rounded-xl border border-[#d9e3ef] bg-white px-3 py-2 text-sm text-[#17365a]";
   return (
     <section id="cheapest-flights" className="ipnia-section py-14 md:py-18">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#9a6d0b]">Verified airfare</p>
-          <h2 className="mt-2 font-heading text-3xl font-bold text-[#17365a] md:text-4xl">{compact ? "Cheapest Flights & Best Airfare Deals" : "Cheapest Flight Deals – Find Your Best Fare"}</h2>
-          <p className="mt-2 text-[#51647b]">{compact ? "Discover affordable flights and explore the best fares for your next journey." : "Monthly fares show the lowest offer found on a specific checked date."}</p>
+          <h2 className="mt-2 font-heading text-3xl font-bold text-[#17365a] md:text-4xl">{compact ? "Cheapest Flights & Best Airfare Deals" : "Explore flight deals"}</h2>
+          <p className="mt-2 text-[#51647b]">Explore recently checked fares across discovered destinations. Prices may change.</p>
         </div>
-        {compact && <Button asChild variant="outline" className="border-[#c59a32] text-[#17365a] hover:bg-[#fff7df]"><Link to="/deals#cheapest-flights">View All Deals <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
+        {compact && <Button asChild variant="outline"><Link to="/deals#cheapest-flights">View All Deals <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
       </div>
-
-      {loading && <div role="status" className="flex items-center gap-3 rounded-2xl border border-[#d9e3ef] bg-white p-5 text-[#51647b]"><RefreshCw className="h-4 w-4 animate-spin text-[#9a6d0b]" />Loading verified flight deals…</div>}
-      {error && !loading && <div role="status" className="rounded-2xl border border-[#d9e3ef] bg-white p-5 text-[#51647b]"><p>{error}</p><div className="mt-3 flex flex-wrap gap-3"><Button variant="outline" onClick={() => setAttempt((value) => value + 1)}><RefreshCw className="mr-2 h-4 w-4"/>Try again</Button><Button asChild><Link to="/flights/search">Search flights</Link></Button></div></div>}
-
-      {!loading && !error && data && <>
-        <section aria-labelledby="monthly-flight-deals-heading" className="mb-10">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-widest text-[#9a6d0b]">Monthly Cheapest Flights</p><h3 id="monthly-flight-deals-heading" className="mt-1 text-xl font-bold text-[#17365a]">Lowest fares found across upcoming months</h3></div></div>
-          {monthlyDeals.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{monthlyDeals.map((deal) => <DealCard key={`${deal.origin}-${deal.destination}-${deal.month}-${deal.offer.providerCurrency}`} offer={deal.offer} origin={deal.origin} destination={deal.destination} date={deal.date} month={deal.month} kind="monthly" cached={cached} />)}</div> : <p className="rounded-2xl border border-[#d9e3ef] bg-white p-5 text-sm text-[#51647b]">No available monthly fares were returned for the checked dates.</p>}
-        </section>
-
-        <section aria-labelledby="daily-flight-deals-heading">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-widest text-[#9a6d0b]">Daily Cheapest Flights</p><h3 id="daily-flight-deals-heading" className="mt-1 text-xl font-bold text-[#17365a]">Lowest available fares on specific travel dates</h3></div>{data.generatedAt && <p className="flex items-center gap-1 text-xs text-[#64758a]"><Clock3 className="h-3.5 w-3.5" />Prices checked {new Date(data.generatedAt).toLocaleString()}</p>}</div>
-          {dailyDeals.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{dailyDeals.map((deal) => <DealCard key={`${deal.origin}-${deal.destination}-${deal.date}`} offer={deal.offers[0]} origin={deal.origin} destination={deal.destination} date={deal.date} kind="daily" cached={cached} />)}</div> : <p className="rounded-2xl border border-[#d9e3ef] bg-white p-5 text-sm text-[#51647b]">No available daily fares were returned for the checked dates.</p>}
-          {!compact && dailyDeals.length > dailyLimit && <div className="mt-6 text-center"><Button variant="outline" onClick={() => setDailyLimit((limit) => limit + 8)} className="border-[#c59a32] text-[#17365a] hover:bg-[#fff7df]">Load More Deals</Button></div>}
-        </section>
-        {data.failedSearchCount > 0 && <p className="mt-4 rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900">{data.failedSearchCount} scheduled flight search{data.failedSearchCount === 1 ? " was" : "es were"} unavailable. Only fares returned by successful live searches are shown.</p>}
-        <p className="mt-6 text-xs text-[#64758a]">Fares are based on sampled dates and may change. The selected offer is revalidated at checkout.</p>
+      {!compact && <div className="mb-6 flex flex-wrap gap-3">
+        <label className="flex flex-col gap-1 text-xs text-[#51647b]">Journey
+          <select className={selectClass} value={type} onChange={e => change(setType, e.target.value)}>
+            <option value="all">All flights</option><option value="domestic">Domestic</option><option value="international">International</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-[#51647b]">Sort
+          <select className={selectClass} value={sort} onChange={e => change(setSort, e.target.value)}>
+            <option value="price">Lowest price</option><option value="price_desc">Highest price</option><option value="popular">Most represented destinations</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-[#51647b]">Airline
+          <select className={selectClass} value={airline} onChange={e => change(setAirline, e.target.value)}>
+            <option value="">All airlines</option>{options.airlines.map(a => <option key={a.key} value={a.key}>{a.name}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-[#51647b]">Currency
+          <select className={selectClass} value={currency} onChange={e => change(setCurrency, e.target.value)}>
+            <option value="">All currencies</option>{options.currencies.map(c => <option key={c}>{c}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-[#51647b]">Departure date
+          <input className={selectClass} type="date" value={date} onChange={e => change(setDate, e.target.value)} />
+        </label>
+      </div>}
+      {loading && <p role="status" className="rounded-2xl bg-white p-5 text-[#51647b]">Loading flight deals…</p>}
+      {!loading && error && <div role="status" className="rounded-2xl bg-white p-5 text-[#51647b]">
+        <p>Flight deals are temporarily unavailable.</p>
+        <Button variant="outline" className="mt-3" onClick={() => setAttempt(n => n + 1)}><RefreshCw className="mr-2 h-4 w-4" />Try again</Button>
+        <Button asChild className="ml-2"><Link to="/flights/search">Search flights</Link></Button>
+      </div>}
+      {!loading && !error && feed && <>
+        {feed.items.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {feed.items.map(deal => <DealCard key={deal._id} deal={deal} />)}
+        </div> : <div role="status" className="rounded-2xl bg-white p-5 text-[#51647b]">
+          <p>No recent offers match this selection. More destinations are checked in the background.</p>
+          <Button asChild variant="outline" className="mt-3"><Link to="/flights/search">Search flights</Link></Button>
+        </div>}
+        {!compact && feed.total > feed.limit && <div className="mt-6 flex items-center justify-center gap-4">
+          <Button variant="outline" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Previous</Button>
+          <span className="text-sm text-[#51647b]">Page {page} of {Math.ceil(feed.total / feed.limit)}</span>
+          <Button variant="outline" disabled={page * feed.limit >= feed.total} onClick={() => setPage(p => p + 1)}>Next</Button>
+        </div>}
+        <p className="mt-5 text-xs text-[#64758a]">Prices are grouped by currency and may change. Search again to confirm availability. Destination representation reflects discovered offers.</p>
       </>}
     </section>
   );
