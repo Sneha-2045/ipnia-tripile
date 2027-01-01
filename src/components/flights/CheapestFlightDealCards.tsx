@@ -14,6 +14,11 @@ function DealCard({ deal }: { deal: DiscoveredDeal }) {
   const { offer } = deal;
   const origin = offer.origin?.cityName || offer.origin?.name || deal.origin;
   const destination = offer.destination?.cityName || offer.destination?.name || deal.destination;
+  const segments = offer.slices[0]?.segments || [];
+  const first = segments[0];
+  const departureTime = first?.departingAt?.match(/T(\d{2}:\d{2})/)?.[1];
+  const flightNumber = first?.operatingCarrierFlightNumber || first?.flightNumber;
+  const connections = segments.slice(0, -1).map(segment => segment.destination?.iataCode).filter(Boolean);
   return (
     <Link to={flightDealLink(deal.origin, deal.destination, deal.departureDate, offer.id)}
       className="group flex h-full flex-col justify-between rounded-2xl border border-[#d9e3ef] bg-gradient-to-br from-white to-[#f5f8fc] p-5 shadow-[0_12px_32px_rgba(16,42,72,0.10)] transition hover:-translate-y-1 hover:border-[#d6ad45]">
@@ -28,8 +33,13 @@ function DealCard({ deal }: { deal: DiscoveredDeal }) {
           <div className="min-w-0 text-right"><p className="font-bold text-[#17365a]">{destination}</p><p className="text-xs text-[#64758a]" title={offer.destination?.name || undefined}>{deal.destination}{offer.destination?.name ? ` · ${offer.destination.name}` : ""}</p></div>
         </div>
         <p className="rounded-xl bg-[#edf3f9] px-3 py-2 text-xs text-[#51647b]">
-          {dateLabel(deal.departureDate)} · {offer.durationLabel || "Duration unavailable"} · {offer.stopsLabel || "Stops unavailable"}
+          {dateLabel(deal.departureDate)}{departureTime ? ` · ${departureTime} local` : ""} · {offer.stopsLabel || "Stops unavailable"}
+          {offer.durationLabel ? ` · ${offer.durationLabel}` : ""}
         </p>
+        {(flightNumber || connections.length > 0) && <p className="mt-2 text-xs text-[#64758a]">
+          {flightNumber ? `Flight ${flightNumber}` : ""}{flightNumber && connections.length ? " · " : ""}
+          {connections.length ? `Via ${connections.join(", ")}` : ""}
+        </p>}
       </div>
       <div className="mt-4 border-t border-[#d9e3ef] pt-4">
         <div className="flex items-end justify-between gap-2">
@@ -56,8 +66,16 @@ export function CheapestFlightDealCards({ compact = false }: { compact?: boolean
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    if (window.location.hash !== "#cheapest-flights") return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("cheapest-flights")?.scrollIntoView({ block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({ page: String(page), limit: compact ? "6" : "12", sort });
+    const params = new URLSearchParams({ page: String(page), limit: "12", sort });
     if (compact) params.set("diverse", "true");
     if (type !== "all") params.set("type", type);
     if (airline) params.set("airline", airline);
@@ -93,7 +111,7 @@ export function CheapestFlightDealCards({ compact = false }: { compact?: boolean
   }
   const selectClass = "rounded-xl border border-[#d9e3ef] bg-white px-3 py-2 text-sm text-[#17365a]";
   return (
-    <section id="cheapest-flights" className="ipnia-section py-14 md:py-18">
+    <section id="cheapest-flights" className="ipnia-section scroll-mt-20 py-14 md:py-18">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#9a6d0b]">Verified airfare</p>
@@ -146,7 +164,7 @@ export function CheapestFlightDealCards({ compact = false }: { compact?: boolean
           }}>Clear filters</Button>}
           <Button asChild variant="outline" className="mt-3"><Link to="/flights/search">Search flights</Link></Button>
         </div>}
-        {!compact && feed.total > feed.limit && <div className="mt-6 flex items-center justify-center gap-4">
+        {feed.total > feed.limit && <div className="mt-6 flex items-center justify-center gap-4">
           <Button variant="outline" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Previous</Button>
           <span className="text-sm text-[#51647b]">Page {page} of {Math.ceil(feed.total / feed.limit)}</span>
           <Button variant="outline" disabled={page * feed.limit >= feed.total} onClick={() => setPage(p => p + 1)}>Next</Button>

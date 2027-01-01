@@ -1,3 +1,4 @@
+const { itineraryStages, diversityStages } = require("./flightDealFeedPipeline");
 const { randomUUID } = require("node:crypto");
 const { getDuffelConfig } = require("../config/duffel");
 const { DiscoveryState, DiscoverySearch, DiscoveryDeal } = require("../models/FlightDiscovery");
@@ -205,28 +206,6 @@ function feedQuery(query, now = new Date()) {
   return match;
 }
 
-// Prefer geographic and carrier variety among already price-ordered candidates.
-function diversifyDeals(items, limit) {
-  const remaining = [...items], chosen = [];
-  const origins = new Set(), countries = new Set(), continents = new Set(), airlines = new Set();
-  while (remaining.length && chosen.length < limit) {
-    let best = 0, bestScore = -Infinity;
-    for (let i = 0; i < remaining.length; i++) {
-      const d = remaining[i];
-      const score = (origins.has(d.origin) ? 0 : 3)
-        + (countries.has(d.destinationCountry) ? 0 : 4)
-        + (continents.has(d.destinationContinent) ? 0 : 3)
-        + (airlines.has(d.airlineKey) ? 0 : 1) - i / 100;
-      if (score > bestScore) { best = i; bestScore = score; }
-    }
-    const [deal] = remaining.splice(best, 1);
-    chosen.push(deal);
-    origins.add(deal.origin); countries.add(deal.destinationCountry);
-    continents.add(deal.destinationContinent); airlines.add(deal.airlineKey);
-  }
-  return chosen;
-}
-
 const feedCache = new Map();
 async function readDeals(query = {}) {
   const started = Date.now();
@@ -241,23 +220,21 @@ async function readDeals(query = {}) {
   const match = feedQuery(query);
   // Prices in different currencies are never compared numerically.
   const priceOrder = query.sort === "price_desc" ? -1 : 1;
+  const diverse = query.diverse === "true";
   const pipeline = [
     { $match: match },
-    { $sort: { currency: 1, amount: 1, checkedAt: -1 } },
-    { $group: { _id: { route: "$routeKey", date: "$departureDate" }, deal: { $first: "$$ROOT" } } },
-    { $replaceRoot: { newRoot: "$deal" } },
+    ...itineraryStages(),
     { $setWindowFields: { partitionBy: "$destination", output: { destinationCount: { $count: {} } } } },
+    ...(diverse ? diversityStages() : []),
   ];
-  if (query.diverse === "true") {
-    pipeline.push({ $sort: { currency: 1, amount: 1, checkedAt: -1 } },
-      { $group: { _id: "$destination", deal: { $first: "$$ROOT" } } },
-      { $replaceRoot: { newRoot: "$deal" } });
-  }
-  const order = query.sort === "popular"
-    ? { destinationCount: -1, currency: 1, amount: 1, _id: 1 }
-    : { currency: 1, amount: priceOrder, _id: 1 };
+  const order = diverse
+    ? { routeRank: 1, airlineRouteRank: 1, currency: 1, amount: priceOrder, _id: 1 }
+    : query.sort === "popular"
+      ? { destinationCount: -1, currency: 1, amount: 1, _id: 1 }
+      : { currency: 1, amount: priceOrder, _id: 1 };
   pipeline.push({ $sort: order }, { $facet: {
-    items: [{ $skip: (page - 1) * limit }, { $limit: query.diverse === "true" && page === 1 ? Math.max(limit, 200) : limit }],
+    items: [{ $skip: (page - 1) * limit }, { $limit: limit },
+      { $unset: ["destinationCount", "airlineRouteRank", "routeRank"] }],
     total: [{ $count: "count" }],
   } });
   const [result] = await DiscoveryDeal.aggregate(pipeline).allowDiskUse(true);
@@ -267,7 +244,7 @@ async function readDeals(query = {}) {
     DiscoveryDeal.distinct("currency", optionsMatch),
     DiscoveryState.findById(STATE).lean(),
   ]);
-  const items = query.diverse === "true" && page === 1 ? diversifyDeals(result?.items || [], limit) : result?.items || [];
+  const items = result?.items || [];
   const value = { success: true, liveMode: true, items, total: result?.total?.[0]?.count || 0,
     page, limit, airlines: airlines.map(a => ({ key: a._id, name: a.name })), currencies,
     generatedAt: state?.lastBatchAt || null,
@@ -306,4 +283,4 @@ async function discoveryMetrics() {
 }
 
 module.exports = { startFlightDiscovery, stopFlightDiscovery, runBatch, readDeals, discoveryMetrics,
-  validDeals, feedQuery, searchKey, options, diversifyDeals, retryCooldown };
+  validDeals, feedQuery, searchKey, options, retryCooldown };

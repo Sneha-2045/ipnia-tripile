@@ -62,14 +62,13 @@ test("worker options are bounded", () => {
   assert.ok(config.interval >= 60000);
 });
 
-test("homepage selection prefers different origins, countries and carriers", () => {
-  const { diversifyDeals } = require("../src/services/flightDealDiscovery");
-  const deals = [
-    { origin: "AAA", destinationCountry: "AA", destinationContinent: "EU", airlineKey: "A" },
-    { origin: "AAA", destinationCountry: "AA", destinationContinent: "EU", airlineKey: "A" },
-    { origin: "BBB", destinationCountry: "BB", destinationContinent: "AS", airlineKey: "B" },
-  ];
-  assert.deepEqual(diversifyDeals(deals, 2), [deals[0], deals[2]]);
+test("feed groups by itinerary and ranks routes and airlines for diversity", () => {
+  const { itineraryStages, diversityStages } = require("../src/services/flightDealFeedPipeline");
+  const itinerary = itineraryStages();
+  assert.ok(itinerary.some(stage => stage.$group?._id?.itinerary === "$_itineraryKey"));
+  const ranks = diversityStages().filter(stage => stage.$setWindowFields);
+  assert.equal(ranks.length, 2);
+  assert.equal(ranks[1].$setWindowFields.partitionBy, "$routeKey");
 });
 
 test("provider limits honor reset times and other failures receive cooldowns", () => {
