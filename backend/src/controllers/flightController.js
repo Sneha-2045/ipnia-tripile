@@ -4,11 +4,11 @@ const { byMarket } = require("../services/flightMarketCatalog");
 
 async function getFlightDeals(req, res, next) {
   try {
-    if (req.query.market !== undefined && !byMarket.has(req.query.market)) {
+    if (req.query.market !== undefined && req.query.market !== "auto" && !byMarket.has(req.query.market)) {
       return res.status(400).json({ success: false, message: "Unknown flight market." });
     }
     const deals = await readDeals(req.query);
-    res.set("Cache-Control", "public, max-age=30");
+    res.set("Cache-Control", "no-store");
     return res.status(200).json(deals);
   } catch (err) {
     if (err instanceof DuffelApiError) return res.status(err.status).json({ success: false, message: err.message, code: err.code });

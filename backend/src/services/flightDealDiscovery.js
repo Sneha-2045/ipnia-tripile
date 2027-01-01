@@ -5,7 +5,6 @@ const { DiscoveryState, DiscoverySearch, DiscoveryDeal } = require("../models/Fl
 const { createOfferRequest } = require("./duffelService");
 const { airports, byCode, slots } = require("./flightDiscoveryCatalog");
 const { markets, byMarket, marketCandidateAt } = require("./flightMarketCatalog");
-const marketOrigins = markets.flatMap(m => m.airports);
 
 const STATE = "global";
 const HOUR = 3600000;
@@ -54,7 +53,7 @@ function validDeals(result, route, now = new Date()) {
     originContinent: origin.continent, destinationContinent: destination.continent,
     domestic: origin.country === destination.country, departureDate: route.departureDate,
     airline: offer.primaryCarrier.name, airlineKey: offer.primaryCarrier.iataCode || offer.primaryCarrier.name,
-    currency: offer.providerCurrency, amount: Number(offer.providerAmount),
+    currency: offer.providerCurrency, amount: Number(offer.providerAmount), available: true,
     checkedAt: now, expiresAt: new Date(offer.expiresAt), offer,
   }));
 }
@@ -93,7 +92,6 @@ async function runBatch() {
     // at least one slot for new discovery in each batch.
     const due = await DiscoverySearch.findOne({
       refreshDue: true, nextSearchAt: { $lte: new Date() },
-      origin: { $in: marketOrigins },
       departureDate: { $gte: new Date().toISOString().slice(0, 10) },
     }).sort({ nextSearchAt: 1 }).lean();
     // Bound both provider calls and database lookups when recent searches are skipped.
@@ -131,9 +129,17 @@ async function runBatch() {
         const result = await createOfferRequest({ ...route, adults: 1, children: 0, infants: 0, cabinClass: "economy" });
         const deals = validDeals(result, route);
         if (!result.liveMode) throw Object.assign(new Error("Non-live response"), { code: "NON_LIVE" });
+        // A completed search supersedes older offers for this exact route/date.
+        // A failed search leaves the previous offers to expire naturally.
+        await DiscoveryDeal.updateMany({
+          routeKey: route.origin + "-" + route.destination, departureDate: route.departureDate,
+          _id: { $nin: deals.map(d => d._id) }, checkedAt: { $lte: now },
+        }, { $set: { available: false } });
         if (deals.length) await DiscoveryDeal.bulkWrite(deals.map(deal => ({
           updateOne: { filter: { _id: deal._id }, update: { $set: Object.fromEntries(Object.entries(deal).filter(([key]) => key !== "_id")) }, upsert: true },
         })), { ordered: false });
+        marketAvailabilityCache = null;
+        feedCache.clear();
         if (deals.length) { foundRoutes++; foundDuringBatch = true; }
         const refreshCount = refresh ? (previous.refreshCount || 0) + 1 : 0;
         const earliestExpiry = deals.length ? Math.min(...deals.map(d => d.expiresAt.getTime())) : 0;
@@ -201,32 +207,67 @@ function stopFlightDiscovery() {
 }
 
 function feedQuery(query, now = new Date()) {
-  const match = { expiresAt: { $gt: now }, departureDate: { $gte: now.toISOString().slice(0, 10) } };
+  const match = { expiresAt: { $gt: now }, departureDate: { $gte: now.toISOString().slice(0, 10) },
+    "offer.liveMode": true, available: { $ne: false }, amount: { $gt: 0 }, currency: { $regex: "^[A-Z]{3}$" } };
   if (byMarket.has(query.market)) match.originCountry = query.market;
   if (query.type === "domestic") match.domestic = true;
   if (query.type === "international") match.domestic = false;
   if (typeof query.airline === "string" && query.airline.length <= 100) match.airlineKey = query.airline;
   if (typeof query.currency === "string" && /^[A-Z]{3}$/.test(query.currency)) match.currency = query.currency;
-  if (typeof query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.date)) match.departureDate = query.date;
+  if (typeof query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.date) && query.date >= now.toISOString().slice(0, 10)) match.departureDate = query.date;
   return match;
 }
 
 const feedCache = new Map();
-// Compare only like currencies. Across dates and airlines, retain the lowest
-// currently valid fare for each directed airport pair and currency.
+let marketAvailabilityCache = null;
+function summarizeAvailableMarkets(rows, now = new Date()) {
+  return rows.filter(row => byMarket.has(row._id) && new Date(row.validUntil).getTime() > now.getTime())
+    .map(row => {
+      const market = byMarket.get(row._id);
+      return { code: market.code, name: market.name, shortName: market.shortName,
+        validUntil: row.validUntil, offers: row.offers, routes: row.routes.length,
+        destinations: row.destinations.length, airlines: row.airlines.length };
+    }).sort((a, b) => b.routes - a.routes || b.airlines - a.airlines || a.name.localeCompare(b.name));
+}
+async function availableMarkets(now = new Date()) {
+  const time = now.getTime();
+  if (!marketAvailabilityCache || marketAvailabilityCache.until <= time) {
+    const rows = await DiscoveryDeal.aggregate([
+      { $match: feedQuery({}, now) },
+      { $group: { _id: "$originCountry", validUntil: { $max: "$expiresAt" },
+        offers: { $sum: 1 }, routes: { $addToSet: "$routeKey" },
+        destinations: { $addToSet: "$destination" }, airlines: { $addToSet: "$airlineKey" } } },
+    ]);
+    marketAvailabilityCache = { until: Date.now() + 10000, rows };
+  }
+  return summarizeAvailableMarkets(marketAvailabilityCache.rows, now);
+}
+// Compare only like currencies. For each route, prefer the most represented
+// currency in the selected market, then its lowest fare. A currency filter
+// overrides that preference by applying before these stages.
 function marketRouteStages() {
   return [
-    { $sort: { currency: 1, amount: 1, checkedAt: -1, _id: 1 } },
-    { $group: { _id: { route: "$routeKey", currency: "$currency" }, deal: { $first: "$$ROOT" } } },
+    { $setWindowFields: { partitionBy: "$currency", output: { _currencyCount: { $count: {} } } } },
+    { $sort: { routeKey: 1, _currencyCount: -1, currency: 1, amount: 1, checkedAt: -1, _id: 1 } },
+    { $group: { _id: "$routeKey", deal: { $first: "$$ROOT" } } },
     { $replaceRoot: { newRoot: "$deal" } },
+    { $unset: "_currencyCount" },
   ];
 }
 async function readDeals(query = {}) {
   const started = Date.now();
+  const available = await availableMarkets();
+  if (query.market) {
+    const selected = available.find(m => m.code === query.market) || available[0];
+    if (!selected) return { success: true, liveMode: true, market: null, markets: [], items: [],
+      total: 0, page: 1, limit: 12, airlines: [], currencies: [], feedStatus: "collecting",
+      generatedAt: null, cacheHit: false };
+    query = { ...query, market: selected.code };
+  }
   const cacheKey = JSON.stringify(["market", "type", "airline", "currency", "date", "sort", "diverse", "limit", "page"].map(k => query[k] || ""));
   const cached = feedCache.get(cacheKey);
   if (cached && cached.until > started) {
-    return { ...cached.value, items: cached.value.items.filter(item => new Date(item.expiresAt).getTime() > started),
+    return { ...cached.value, markets: available, items: cached.value.items.filter(item => new Date(item.expiresAt).getTime() > started),
       cacheHit: true, cacheReadMs: Date.now() - started };
   }
   const limit = Math.max(1, Math.min(48, parseInt(query.limit, 10) || 12));
@@ -261,7 +302,7 @@ async function readDeals(query = {}) {
   ]);
   const items = result?.items || [];
   const value = { success: true, liveMode: true, items, market: market ? query.market : null,
-    markets: markets.map(({ code, name, shortName }) => ({ code, name, shortName })),
+    markets: available,
     total: result?.total?.[0]?.count || 0,
     page, limit, airlines: airlines.map(a => ({ key: a._id, name: a.name })), currencies,
     generatedAt: state?.lastBatchAt || null,
@@ -333,4 +374,4 @@ async function discoveryMetrics() {
 }
 
 module.exports = { startFlightDiscovery, stopFlightDiscovery, runBatch, readDeals, discoveryMetrics,
-  validDeals, feedQuery, searchKey, options, retryCooldown, marketRouteStages, marketMetrics };
+  validDeals, feedQuery, searchKey, options, retryCooldown, marketRouteStages, marketMetrics, availableMarkets, summarizeAvailableMarkets };

@@ -26,6 +26,7 @@ const dealSchema = new mongoose.Schema({
   originCountry: String, destinationCountry: String, originContinent: String, destinationContinent: String, domestic: Boolean,
   departureDate: String, airline: String, airlineKey: String,
   currency: String, amount: Number, sortAmount: Number,
+  available: Boolean,
   checkedAt: Date, expiresAt: { type: Date, index: { expires: 0 } },
   offer: mongoose.Schema.Types.Mixed,
 }, { versionKey: false });

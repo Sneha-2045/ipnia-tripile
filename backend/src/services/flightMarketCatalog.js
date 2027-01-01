@@ -1,8 +1,8 @@
 const configured = require("../data/flightMarkets.json");
-const { byCode, hash } = require("./flightDiscoveryCatalog");
+const { airports: catalogAirports, byCode, hash } = require("./flightDiscoveryCatalog");
 
 // Fail early on a bad configuration rather than search an airport in the wrong market.
-const markets = configured.map(m => {
+const seeds = configured.map(m => {
   const airports = [...new Set(m.airports)];
   if (!/^[A-Z]{2}$/.test(m.code) || !airports.length ||
       airports.some(code => byCode.get(code)?.country !== m.code) ||
@@ -11,6 +11,23 @@ const markets = configured.map(m => {
   }
   return { ...m, airports };
 });
+// The configuration supplies preferred airport ordering, never homepage visibility.
+// Include every country represented by the scheduled-service airport catalog.
+const names = new Intl.DisplayNames(["en"], { type: "region" });
+const countryAirports = new Map();
+for (const airport of catalogAirports) {
+  if (!/^[A-Z]{2}$/.test(airport.country)) continue;
+  if (!countryAirports.has(airport.country)) countryAirports.set(airport.country, []);
+  countryAirports.get(airport.country).push(airport);
+}
+const sizeRank = { large: 0, medium: 1, small: 2 };
+const seedCodes = new Set(seeds.map(m => m.code));
+const additional = [...countryAirports].filter(([code]) => !seedCodes.has(code))
+  .sort(([a, aa], [b, bb]) => bb.filter(x => x.size === "large").length - aa.filter(x => x.size === "large").length || a.localeCompare(b))
+  .map(([code, airports]) => ({ code, name: names.of(code) || code, shortName: names.of(code) || code,
+    airports: [...airports].sort((a, b) => (sizeRank[a.size] ?? 3) - (sizeRank[b.size] ?? 3) || a.code.localeCompare(b.code)).map(a => a.code),
+    internationalAirports: [] }));
+const markets = [...seeds, ...additional];
 const byMarket = new Map(markets.map(m => [m.code, m]));
 if (byMarket.size !== markets.length) throw new Error("Duplicate flight market");
 const internationalHubs = ["HKG", "DOH", "AMS", "IST", "ICN", "BKK", "SIN", "DXB", "LHR", "CDG", "JFK"]

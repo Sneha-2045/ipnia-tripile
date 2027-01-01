@@ -55,7 +55,7 @@ function DealCard({ deal, marketName }: { deal: DiscoveredDeal; marketName: stri
 
 export function CheapestFlightDealCards({ compact = false }: { compact?: boolean }) {
   const [feed, setFeed] = useState<DiscoveryFeed | null>(null);
-  const [market, setMarket] = useState("IN");
+  const [market, setMarket] = useState("auto");
   const [options, setOptions] = useState<Pick<DiscoveryFeed, "airlines" | "currencies">>({ airlines: [], currencies: [] });
   const [type, setType] = useState("all");
   const [sort, setSort] = useState("price");
@@ -88,6 +88,12 @@ export function CheapestFlightDealCards({ compact = false }: { compact?: boolean
       if (controller.signal.aborted) return;
       setFeed(result);
       setOptions({ airlines: result.airlines, currencies: result.currencies });
+      if (result.market && result.market !== market) {
+        setMarket(result.market);
+        setType("all"); setAirline(""); setCurrency(""); setDate(""); setPage(1);
+      } else if (!result.market && market !== "auto") {
+        setMarket("auto"); setPage(1);
+      }
     }).catch(() => {
       if (!controller.signal.aborted) setError(true);
     }).finally(() => {
@@ -97,13 +103,17 @@ export function CheapestFlightDealCards({ compact = false }: { compact?: boolean
   }, [market, type, sort, airline, currency, date, page, attempt]);
 
   useEffect(() => {
-    // Re-read the cached feed while discovery is warming up. This does not
-    // initiate a Duffel search.
-    if (loading || error || !feed || feed.items.length || feed.feedStatus === "disabled") return;
-    if (type !== "all" || airline || currency || date) return;
-    const timer = window.setTimeout(() => setAttempt(n => n + 1), 60000);
+    // Refresh the cached feed when an offer expires or new markets may appear.
+    // This never starts a provider search.
+    if (loading) return;
+    const expiries = [
+      ...(feed?.items || []).map(d => Date.parse(d.expiresAt)),
+      ...(feed?.markets || []).map(m => Date.parse(m.validUntil)),
+    ].filter(t => Number.isFinite(t) && t > Date.now());
+    const delay = Math.max(1000, Math.min(30000, ...expiries.map(t => t - Date.now() + 50)));
+    const timer = window.setTimeout(() => setAttempt(n => n + 1), delay);
     return () => window.clearTimeout(timer);
-  }, [loading, error, feed, type, airline, currency, date, market]);
+  }, [loading, error, feed, market, attempt]);
 
   const filtered = type !== "all" || Boolean(airline || currency || date);
   function change(setter: (value: string) => void, value: string) {
@@ -111,9 +121,10 @@ export function CheapestFlightDealCards({ compact = false }: { compact?: boolean
     setPage(1);
   }
   const selectClass = "rounded-xl border border-[#d9e3ef] bg-white px-3 py-2 text-sm text-[#17365a]";
-  const markets = feed?.markets || [];
+  const markets = (feed?.markets || []).filter(m => Date.parse(m.validUntil) > Date.now());
+  const currentItems = (feed?.items || []).filter(d => Date.parse(d.expiresAt) > Date.now());
   const marketName = markets.find(m => m.code === market)?.name || market;
-  const currenciesOnPage = [...new Set((feed?.items || []).map(d => d.currency))];
+  const currenciesOnPage = [...new Set(currentItems.map(d => d.currency))];
   return (
     <section id="cheapest-flights" className="ipnia-section scroll-mt-20 py-14 md:py-18">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -124,14 +135,14 @@ export function CheapestFlightDealCards({ compact = false }: { compact?: boolean
         </div>
         {compact && <Button asChild variant="outline"><Link to="/deals#cheapest-flights">View All Deals <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
       </div>
-      <div aria-label="Departure country" className="mb-6 flex flex-wrap gap-2">
+      {!error && markets.length > 0 && <div aria-label="Departure country" className="mb-6 flex flex-wrap gap-2">
         {markets.map(m => <button key={m.code} type="button" aria-pressed={market === m.code}
           className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${market === m.code
             ? "border-[#17365a] bg-[#17365a] text-white" : "border-[#d9e3ef] bg-white text-[#17365a] hover:border-[#b28619]"}`}
           onClick={() => { setMarket(m.code); setType("all"); setAirline(""); setCurrency(""); setDate(""); setPage(1); }}>
           {m.shortName}
         </button>)}
-      </div>
+      </div>}
       <div className="mb-6 flex flex-wrap gap-3">
         <label className="flex flex-col gap-1 text-xs text-[#51647b]">Journey
           <select className={selectClass} value={type} onChange={e => change(setType, e.target.value)}>
@@ -166,16 +177,16 @@ export function CheapestFlightDealCards({ compact = false }: { compact?: boolean
         <Button asChild className="ml-2"><Link to="/flights/search">Search flights</Link></Button>
       </div>}
       {!loading && !error && feed && <>
-        {feed.items.length ? currenciesOnPage.map(c => <div key={c} className="mb-6">
+        {currentItems.length ? currenciesOnPage.map(c => <div key={c} className="mb-6">
           <h3 className="mb-3 font-semibold text-[#17365a]">{marketName} · {c}</h3>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {feed.items.filter(d => d.currency === c).map(deal => <DealCard key={deal._id} deal={deal} marketName={marketName} />)}
+            {currentItems.filter(d => d.currency === c).map(deal => <DealCard key={deal._id} deal={deal} marketName={marketName} />)}
           </div>
         </div>) : <div role="status" className="rounded-2xl bg-white p-5 text-[#51647b]">
           <p>{filtered ? `No recent ${marketName} offers match these filters. Try a different selection.`
             : feed.feedStatus === "paused" ? "Flight deal discovery is temporarily paused. You can search for flights now."
             : feed.feedStatus === "disabled" ? "Flight deals are currently unavailable. You can search for flights now."
-            : `We're checking fares from ${marketName}. Recent deals will appear here as they are found.`}</p>
+            : "We're checking for available fares. Deals will appear here when verified."}</p>
           {filtered && <Button variant="outline" className="mt-3" onClick={() => {
             setType("all"); setAirline(""); setCurrency(""); setDate(""); setPage(1);
           }}>Clear filters</Button>}
@@ -186,7 +197,7 @@ export function CheapestFlightDealCards({ compact = false }: { compact?: boolean
           <span className="text-sm text-[#51647b]">Page {page} of {Math.ceil(feed.total / feed.limit)}</span>
           <Button variant="outline" disabled={page * feed.limit >= feed.total} onClick={() => setPage(p => p + 1)}>Next</Button>
         </div>}
-        <p className="mt-5 text-xs text-[#64758a]">Lowest fares among recently checked offers, per airport route and currency. Prices may change. View a deal to search again and confirm availability.</p>
+        <p className="mt-5 text-xs text-[#64758a]">One fare per airport route. Prices are compared only within the same currency. Use the currency filter on View All Deals to choose a currency. Prices may change. View a deal to confirm availability.</p>
       </>}
     </section>
   );
