@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const stateSchema = new mongoose.Schema({
   _id: String, cursor: { type: Number, default: 0 },
   leaseOwner: String, leaseUntil: Date, nextBatchAt: Date, cooldownUntil: Date,
+  rejectedAirports: { type: Map, of: Date }, lastFailureCode: String,
   budgetDay: String, dailySearches: { type: Number, default: 0 },
   searches: { type: Number, default: 0 }, successes: { type: Number, default: 0 },
   offers: { type: Number, default: 0 }, providerOffers: { type: Number, default: 0 }, rateLimits: { type: Number, default: 0 },
@@ -11,7 +12,7 @@ const stateSchema = new mongoose.Schema({
 
 const searchSchema = new mongoose.Schema({
   _id: String, origin: String, destination: String, departureDate: String,
-  lastAttemptAt: Date, nextSearchAt: Date, outcome: String,
+  lastAttemptAt: Date, nextSearchAt: Date, outcome: String, failureCode: String,
   refreshDue: Boolean, refreshCount: { type: Number, default: 0 },
   offerCount: { type: Number, default: 0 }, hasOffers: Boolean, airlines: [String],
   cleanupAt: { type: Date, index: { expires: 0 } },

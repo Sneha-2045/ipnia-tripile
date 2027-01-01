@@ -18,7 +18,30 @@ for (const airport of airports) {
 }
 const origins = [...airports].sort((a, b) => hash(a.code) - hash(b.code) || a.code.localeCompare(b.code));
 const lanes = 4;
-const slots = origins.length * lanes;
+// Airports already offered by IPNIA's booking form provide a useful starting
+// pool. All pairs are generated and rotated; the worldwide catalog remains active.
+const hubCodes = "DEL BOM BLR HYD MAA CCU GOI PNQ AMD COK DXB SIN LHR LGW JFK EWR SNA LAX SFO ORD AUH DOH FRA CDG AMS BKK HKG NRT SYD"
+  .split(" ").filter(code => byCode.has(code));
+const hubSlots = hubCodes.length * (hubCodes.length - 1);
+const slots = origins.length * lanes + hubSlots;
+
+function mixedHash(value) {
+  let x = hash(value);
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+  return (x ^ (x >>> 16)) >>> 0;
+}
+
+function hubCandidates(cycle) {
+  const ordered = [...hubCodes].sort((a, b) =>
+    mixedHash(a + ":" + cycle) - mixedHash(b + ":" + cycle));
+  const pairs = [];
+  for (let shift = 1; shift < ordered.length; shift++) {
+    for (let i = 0; i < ordered.length; i++) {
+      pairs.push({ origin: ordered[i], destination: ordered[(i + shift) % ordered.length] });
+    }
+  }
+  return pairs;
+}
 
 function distanceKm(a, b) {
   const rad = Math.PI / 180;
@@ -68,11 +91,23 @@ let cycleCandidates = [];
 function candidatesForCycle(cycle) {
   if (cycle !== cachedCycle) {
     const perOrigin = origins.map(origin => destinationsFor(origin, cycle));
-    cycleCandidates = Array.from({ length: lanes }, (_, lane) =>
+    const worldwide = Array.from({ length: lanes }, (_, lane) =>
       origins.map((origin, index) => {
         const destination = perOrigin[index][lane];
         return destination ? { origin: origin.code, destination: destination.code } : null;
       })).flat();
+    const hubs = hubCandidates(cycle);
+    const hubKeys = new Set(hubs.map(r => r.origin + "-" + r.destination));
+    const globalUnique = worldwide.map(r => r && !hubKeys.has(r.origin + "-" + r.destination) ? r : null);
+    // Start with two hub pairs, then explore a worldwide candidate. Once the
+    // hub pairs are exhausted, continue through the entire airport catalog.
+    cycleCandidates = [];
+    let h = 0, w = 0;
+    while (h < hubs.length || w < globalUnique.length) {
+      if (h < hubs.length) cycleCandidates.push(hubs[h++]);
+      if (h < hubs.length) cycleCandidates.push(hubs[h++]);
+      if (w < globalUnique.length) cycleCandidates.push(globalUnique[w++]);
+    }
     cachedCycle = cycle;
   }
   return cycleCandidates;

@@ -72,7 +72,7 @@ async function runBatch() {
   const config = getDuffelConfig();
   if (running || process.env.FLIGHT_DISCOVERY_ENABLED === "false" || !config.isConfigured || config.isTestKey) return;
   running = true;
-  let leased = false;
+  let leased = false, foundDuringBatch = false, coldStart = false;
   const start = Date.now();
   const opts = options();
   try {
@@ -81,7 +81,11 @@ async function runBatch() {
     leased = true;
     let cursor = state.cursor || 0;
     let daily = state.budgetDay === new Date().toISOString().slice(0, 10) ? state.dailySearches || 0 : 0;
-    let attempts = 0;
+    let attempts = 0, foundRoutes = 0;
+    const rejectedAirports = state.rejectedAirports || {};
+    coldStart = !(await DiscoveryDeal.exists({ expiresAt: { $gt: new Date() } }));
+    // Limit cold-start retries so a rejected airport cannot stall discovery.
+    const maxAttempts = coldStart ? Math.min(4, opts.batch * 2) : opts.batch;
     // Refresh a recently observed route before its offers expire, while keeping
     // at least one slot for new discovery in each batch.
     const due = await DiscoverySearch.findOne({
@@ -89,7 +93,7 @@ async function runBatch() {
       departureDate: { $gte: new Date().toISOString().slice(0, 10) },
     }).sort({ nextSearchAt: 1 }).lean();
     // Bound both provider calls and database lookups when recent searches are skipped.
-    for (let scanned = 0; scanned < 100 && attempts < opts.batch && daily < opts.daily; scanned++) {
+    for (let scanned = 0; scanned < 100 && attempts < maxAttempts && foundRoutes < opts.batch && daily < opts.daily; scanned++) {
       const refresh = Boolean(due && attempts === 0 && opts.batch > 1 && due.refreshCount < 2);
       let route;
       if (refresh) {
@@ -99,6 +103,7 @@ async function runBatch() {
         await DiscoveryState.updateOne({ _id: STATE, leaseOwner: owner }, { $set: { cursor } });
       }
       if (!route) continue;
+      if ([route.origin, route.destination].some(code => new Date(rejectedAirports[code] || 0) > new Date())) continue;
       const key = searchKey(route);
       const now = new Date();
       const previous = refresh ? due : await DiscoverySearch.findById(key).lean();
@@ -125,6 +130,7 @@ async function runBatch() {
         if (deals.length) await DiscoveryDeal.bulkWrite(deals.map(deal => ({
           updateOne: { filter: { _id: deal._id }, update: { $set: Object.fromEntries(Object.entries(deal).filter(([key]) => key !== "_id")) }, upsert: true },
         })), { ordered: false });
+        if (deals.length) { foundRoutes++; foundDuringBatch = true; }
         const refreshCount = refresh ? (previous.refreshCount || 0) + 1 : 0;
         const earliestExpiry = deals.length ? Math.min(...deals.map(d => d.expiresAt.getTime())) : 0;
         const refreshDue = Boolean(deals.length && refreshCount < 2 && earliestExpiry > now.getTime() + 6 * 60000);
@@ -133,16 +139,32 @@ async function runBatch() {
           refreshDue, nextSearchAt: new Date(refreshDue ? Math.max(now.getTime() + 60000, earliestExpiry - opts.interval - 5 * 60000) : now.getTime() + opts.refresh),
         }, $addToSet: { airlines: { $each: [...new Set(deals.map(d => d.airlineKey))] } } });
         await DiscoveryState.updateOne({ _id: STATE, leaseOwner: owner }, {
-          $inc: { successes: 1, offers: deals.length, providerOffers: result.providerOfferCount || 0 }, $set: { lastOutcome: "success" },
+          $inc: { successes: 1, offers: deals.length, providerOffers: result.providerOfferCount || 0 }, $set: { lastOutcome: "success" }, $unset: { lastFailureCode: 1, cooldownUntil: 1 },
         });
       } catch (error) {
+        if (error.code === "DUFFEL_INVALID_AIRPORT") {
+          const field = error.details?.airportField;
+          const code = field === "origin" || field === "destination" ? route[field] : null;
+          if (code) {
+            const until = new Date(Date.now() + 30 * DAY);
+            rejectedAirports[code] = until;
+            await DiscoveryState.updateOne({ _id: STATE, leaseOwner: owner }, {
+              $set: { ["rejectedAirports." + code]: until, lastFailureCode: error.code },
+            });
+          }
+          await DiscoverySearch.updateOne({ _id: key }, { $set: {
+            outcome: "invalid_airport", failureCode: error.code, refreshDue: false,
+            nextSearchAt: new Date(Date.now() + 30 * DAY),
+          } });
+          continue;
+        }
         const limited = error.code === "DUFFEL_RATE_LIMIT" || error.status === 429;
         const cooldown = retryCooldown(error);
         await DiscoverySearch.updateOne({ _id: key }, { $set: {
-          outcome: limited ? "rate_limited" : "failed", refreshDue: false, nextSearchAt: new Date(Date.now() + cooldown),
+          outcome: limited ? "rate_limited" : "failed", failureCode: error.code || "UNKNOWN", refreshDue: false, nextSearchAt: new Date(Date.now() + cooldown),
         } });
         await DiscoveryState.updateOne({ _id: STATE, leaseOwner: owner }, {
-          $set: { lastOutcome: limited ? "rate_limited" : "failed", cooldownUntil: new Date(Date.now() + cooldown) },
+          $set: { lastOutcome: limited ? "rate_limited" : "failed", lastFailureCode: error.code || "UNKNOWN", cooldownUntil: new Date(Date.now() + cooldown) },
           ...(limited ? { $inc: { rateLimits: 1 } } : {}),
         });
         break;
@@ -153,7 +175,7 @@ async function runBatch() {
   } finally {
     if (leased) {
       await DiscoveryState.updateOne({ _id: STATE, leaseOwner: owner }, {
-        $set: { leaseUntil: new Date(0), nextBatchAt: new Date(Date.now() + opts.interval),
+        $set: { leaseUntil: new Date(0), nextBatchAt: new Date(Date.now() + (coldStart && !foundDuringBatch ? Math.min(opts.interval, 60000) : opts.interval)),
           lastBatchAt: new Date(), lastBatchMs: Date.now() - start },
         $unset: { leaseOwner: 1 },
       }).catch(() => {});
@@ -248,7 +270,11 @@ async function readDeals(query = {}) {
   const items = query.diverse === "true" && page === 1 ? diversifyDeals(result?.items || [], limit) : result?.items || [];
   const value = { success: true, liveMode: true, items, total: result?.total?.[0]?.count || 0,
     page, limit, airlines: airlines.map(a => ({ key: a._id, name: a.name })), currencies,
-    generatedAt: state?.lastBatchAt || null };
+    generatedAt: state?.lastBatchAt || null,
+    feedStatus: items.length ? "ready" : state?.cooldownUntil && state.cooldownUntil > new Date() ? "paused"
+      : process.env.FLIGHT_DISCOVERY_ENABLED === "false" || !getDuffelConfig().isConfigured || getDuffelConfig().isTestKey ? "disabled" : "collecting",
+    nextCheckAt: state?.cooldownUntil && state.cooldownUntil > (state.nextBatchAt || new Date(0))
+      ? state.cooldownUntil : state?.nextBatchAt || null };
   if (feedCache.size >= 128) feedCache.delete(feedCache.keys().next().value);
   const earliest = value.items.length ? Math.min(...value.items.map(item => new Date(item.expiresAt).getTime())) : started + 15000;
   feedCache.set(cacheKey, { value, until: Math.min(Date.now() + 15000, earliest) });
@@ -274,6 +300,8 @@ async function discoveryMetrics() {
     searches: state?.searches || 0, successfulSearches: state?.successes || 0,
     offersRetrieved: state?.providerOffers || 0, acceptedOffers: state?.offers || 0, rateLimits: state?.rateLimits || 0,
     lastBatchMs: state?.lastBatchMs || null, cooldownUntil: state?.cooldownUntil || null,
+    lastOutcome: state?.lastOutcome || null, lastFailureCode: state?.lastFailureCode || null,
+    nextBatchAt: state?.nextBatchAt || null,
     distinctCountsWindow: "90 days", lastBatchAt: state?.lastBatchAt || null };
 }
 

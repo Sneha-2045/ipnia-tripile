@@ -77,6 +77,16 @@ export function CheapestFlightDealCards({ compact = false }: { compact?: boolean
     return () => controller.abort();
   }, [compact, type, sort, airline, currency, date, page, attempt]);
 
+  useEffect(() => {
+    // Re-read the cached feed while discovery is warming up. This does not
+    // initiate a Duffel search.
+    if (loading || error || !feed || feed.items.length || feed.feedStatus === "disabled") return;
+    if (type !== "all" || airline || currency || date) return;
+    const timer = window.setTimeout(() => setAttempt(n => n + 1), 60000);
+    return () => window.clearTimeout(timer);
+  }, [loading, error, feed, type, airline, currency, date]);
+
+  const filtered = type !== "all" || Boolean(airline || currency || date);
   function change(setter: (value: string) => void, value: string) {
     setter(value);
     setPage(1);
@@ -127,7 +137,13 @@ export function CheapestFlightDealCards({ compact = false }: { compact?: boolean
         {feed.items.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {feed.items.map(deal => <DealCard key={deal._id} deal={deal} />)}
         </div> : <div role="status" className="rounded-2xl bg-white p-5 text-[#51647b]">
-          <p>No recent offers match this selection. More destinations are checked in the background.</p>
+          <p>{filtered ? "No recent offers match these filters. Try a different selection."
+            : feed.feedStatus === "paused" ? "Flight deal discovery is temporarily paused. You can search for flights now."
+            : feed.feedStatus === "disabled" ? "Flight deals are currently unavailable. You can search for flights now."
+            : "We're checking destinations for available fares. Recent deals will appear here as they are found."}</p>
+          {filtered && <Button variant="outline" className="mt-3" onClick={() => {
+            setType("all"); setAirline(""); setCurrency(""); setDate(""); setPage(1);
+          }}>Clear filters</Button>}
           <Button asChild variant="outline" className="mt-3"><Link to="/flights/search">Search flights</Link></Button>
         </div>}
         {!compact && feed.total > feed.limit && <div className="mt-6 flex items-center justify-center gap-4">

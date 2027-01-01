@@ -367,6 +367,12 @@ async function createOfferRequest(searchParams) {
         details: { retryAt: Number.isFinite(reset) ? reset : null },
       });
     }
+    if ((status === 400 || status === 422) && first?.code === "invalid_iata_code") {
+      const field = String(first?.source?.pointer || first?.message || "").match(/\b(origin|destination)\b/i)?.[1]?.toLowerCase();
+      throw new DuffelApiError("This airport is unavailable for flight search.", {
+        status: 422, code: "DUFFEL_INVALID_AIRPORT", details: { airportField: field || null },
+      });
+    }
     if (status === 400) {
       throw new DuffelApiError(
         first?.message || "Invalid flight search. Please check airports and dates.",

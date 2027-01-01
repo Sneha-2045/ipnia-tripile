@@ -25,6 +25,8 @@ export type DiscoveryFeed = {
   airlines: { key: string; name: string }[];
   currencies: string[];
   generatedAt: string | null;
+  feedStatus?: "ready" | "paused" | "disabled" | "collecting";
+  nextCheckAt?: string | null;
 };
 
 export async function getDiscoveredFlightDeals(params: URLSearchParams, signal: AbortSignal): Promise<DiscoveryFeed> {
