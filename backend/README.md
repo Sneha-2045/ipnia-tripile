@@ -573,8 +573,15 @@ Deploy Ollama on a persistent machine you control. Put an authenticated HTTPS ga
 ```text
 OLLAMA_BASE_URL=https://your-authenticated-ollama-host
 OLLAMA_API_KEY=<gateway bearer token>
-OLLAMA_MODEL=<installed Ollama model tag>
+OLLAMA_MODEL=llama3.1:8b
 OLLAMA_TIMEOUT_MS=180000
+BLOG_IMAGE_PROVIDER=replicate
+BLOG_IMAGE_MODEL=black-forest-labs/flux-schnell
+REPLICATE_API_TOKEN=<server-side Replicate API token>
+CLOUDINARY_CLOUD_NAME=<Cloudinary cloud name>
+CLOUDINARY_API_KEY=<Cloudinary API key>
+CLOUDINARY_API_SECRET=<Cloudinary API secret>
+CLOUDINARY_BLOG_FOLDER=ipnia/blog
 BLOG_AUTOMATION_ENABLED=true
 BLOG_DAILY_LIMIT=3
 BLOG_TIMEZONE=Asia/Kolkata
@@ -592,9 +599,21 @@ Never put the Ollama URL or token in a `VITE_*` variable. In production the back
 - Admin endpoints are under `/api/blog/admin/*` and require an account with the existing `admin` role. Recruiter access is insufficient.
 - On the Vercel frontend, `/sitemaps/sitemap-blog-live.xml` proxies to the database-backed sitemap and is listed in the sitemap index. The deployment must apply `vercel.json` rewrites for this runtime sitemap route.
 
-The automation defaults to disabled until configured. It cannot promise three successful publications during Ollama or database outages; it logs failures and never publishes incomplete output to meet the count.
+The automation defaults to disabled until configured. Each article is saved as a draft before image generation. Failed image jobs retry the image stage against the saved article, using a deterministic Cloudinary public ID, so they do not regenerate article text. Publication requires a verified public Cloudinary HTTPS image. Articles cannot be manually published from the admin if they have no verified Cloudinary image.
+
+The frontend is the existing Vite/React site deployed through Vercel; the Express API and scheduler run in the existing Render service, with MongoDB Atlas persistence. Database-backed articles and sitemap updates are served by the existing API and do not need a GitHub content commit. Image generation and upload credentials must be configured as server-side Render variables. Use `/api/blog/admin/connectivity` from the authenticated admin page to check Ollama, Replicate, and Cloudinary setup; never expose these credentials in frontend variables. Deployment and public URL verification remain part of the production rollout, not local implementation.
 
 ---
+
+### Editorial destination articles
+
+The ten supplied destination articles live in `src/data/editorialBlogs.json`. The existing blog API serves this catalog alongside MongoDB posts, and the React blog routes use the same catalog for immediate access. Slugs identify articles and prevent duplicate listings. No database import is required. Editorial articles are maintained in the catalog and are read-only in the database admin panel.
+
+Destination images are optimized WebP files under `public/assets/blog/destinations` in the frontend repository. Their source and license credits are recorded in `src/data/editorialPhotoCredits.json` and displayed on article pages. The existing Vercel frontend serves these assets.
+
+The frontend build generates crawlable HTML for these articles and includes them in the existing blog sitemap. Run `npm run build` followed by `npm run verify:editorial-blogs` from the repository root to verify the generated pages, images, metadata, links and sitemap locally. Deploy the existing frontend and backend using the normal Vercel and Render workflows. Check the public routes and sitemap after deployment.
+
+The extraction script requires Poppler's `pdftohtml`. The optional photo retrieval script requires Python Pillow, curl and access to Wikimedia Commons. The checked-in content and images are sufficient for normal builds.
 
 ## 19. Global Careers and JSearch
 

@@ -4,6 +4,7 @@ import { seoDeals } from "@/data/seo/deals";
 import { seoDestinations } from "@/data/seo/destinations";
 import { seoRoutes } from "@/data/seo/routes";
 import { absoluteUrl } from "@/lib/seo/site";
+import editorialBlogs from "../../../backend/src/data/editorialBlogs.json";
 
 export type SitemapUrl = {
   loc: string;
@@ -108,6 +109,9 @@ export function buildSitemapUrls(): SitemapUrl[] {
 
   for (const s of STATIC_INDEXABLE) {
     add(entry(s.path, s.group, s.priority, s.group === "pages" ? "monthly" : "weekly"));
+  }
+  for (const post of editorialBlogs) {
+    add({ ...entry(`/blog/${post.slug}`, "blog", 0.7), lastmod: post.updatedAt.slice(0, 10) });
   }
 
   for (const dest of seoDestinations) {

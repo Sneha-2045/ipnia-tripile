@@ -8,6 +8,8 @@
     "generate:sitemaps": "node --import tsx scripts/generate-sitemaps.ts",
     "prebuild": "npm run generate:sitemaps",
     "build": "vite build",
+    "postbuild": "node scripts/prerender-editorial-blogs.mjs",
+    "verify:editorial-blogs": "node scripts/verify-editorial-blogs.mjs",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview"

@@ -3,6 +3,7 @@ const BlogPost = require("../models/BlogPost");
 const BlogGeneration = require("../models/BlogGeneration");
 const BlogAutomationSetting = require("../models/BlogAutomationSetting");
 const BlogGenerationLock = require("../models/BlogGenerationLock");
+const { createFeaturedImage, imageConfig } = require("./blogImageService");
 
 const INTERNAL_PAGES = [
   { path: "/flights/search", label: "search flights" },
@@ -15,6 +16,7 @@ const INTERNAL_PAGES = [
   { path: "/pilgrim-travel", label: "pilgrim travel" },
   { path: "/forex", label: "travel forex" },
 ];
+const BLOG_CATEGORIES = ["Flights & Air Travel", "Hotels & Accommodation", "Education & Study Abroad", "Forex & Currency Exchange", "Travel Guides & Destinations", "Travel Deals & Planning"];
 
 const EXISTING_STATIC_TOPICS = [
   "How to Find Cheap Flights", "Best Places to Travel in USA", "How to Find Cheap Hotels",
@@ -26,7 +28,7 @@ const EXISTING_STATIC_TOPICS = [
 
 function getConfig() {
   const baseUrl = String(process.env.OLLAMA_BASE_URL || "").trim().replace(/\/+$/, "");
-  const model = String(process.env.OLLAMA_MODEL || "").trim();
+  const model = String(process.env.OLLAMA_MODEL || "llama3.1:8b").trim();
   const timeoutMs = Math.max(30000, Math.min(300000, Number(process.env.OLLAMA_TIMEOUT_MS || 180000)));
   if (!baseUrl || !model) throw new Error("Ollama is not configured. Set OLLAMA_BASE_URL and OLLAMA_MODEL.");
   if (process.env.NODE_ENV === "production") {
@@ -118,6 +120,7 @@ function validateAndNormalize(raw) {
   data.topic = asString(data.topic, 220);
   data.excerpt = asString(data.excerpt, 500);
   data.category = asString(data.category, 80);
+  if (!BLOG_CATEGORIES.includes(data.category)) throw new Error("Generated article category must match one of the six IPNIA travel blog categories.");
   data.metaTitle = asString(data.metaTitle, 70);
   data.metaDescription = asString(data.metaDescription, 180);
   data.primaryKeyword = asString(data.primaryKeyword, 100);
@@ -142,7 +145,7 @@ function validateAndNormalize(raw) {
   data.secondaryKeywords = cleanStringList(data.secondaryKeywords, 12, 100);
   data.internalLinks = Array.isArray(data.internalLinks) ? data.internalLinks.slice(0, 8).map((link) => ({ label: asString(link.label, 120), path: asString(link.path, 200) })) : [];
 
-  const required = ["title", "topic", "excerpt", "category", "metaTitle", "metaDescription", "primaryKeyword", "imageAlt", "introduction", "conclusion"];
+  const required = ["title", "topic", "excerpt", "category", "metaTitle", "metaDescription", "primaryKeyword", "featuredImageDescription", "imageAlt", "introduction", "conclusion"];
   if (required.some((key) => !data[key]) || data.sections.length < 5 || data.sections.some((section) => !section.heading || (!section.paragraphs.length && !section.subsections.length))) {
     throw new Error("Generated article is missing required SEO fields or detailed sections.");
   }
@@ -224,6 +227,8 @@ async function getRecentTopics() {
 
 async function generateCandidate(avoidTopics = []) {
   const knownTopics = await getRecentTopics();
+  const settings = await BlogAutomationSetting.findById("global").select("topics").lean();
+  const requestedTopics = Array.isArray(settings?.topics) ? settings.topics.filter(Boolean).slice(0, 100) : [];
   const allAvoid = [...new Set([...knownTopics, ...avoidTopics])].slice(-180);
   const system = [
     "You are an editorial travel writer for IPNIA, an Indian travel services company.",
@@ -232,7 +237,7 @@ async function generateCandidate(avoidTopics = []) {
     "Avoid time-sensitive policy and legal advice. Use practical examples that are clearly illustrative. Do not mention unsupported IPNIA features.",
     "Only use internal links from the exact allow-list supplied. Return JSON only, matching the requested schema.",
   ].join(" ");
-  const user = `Choose one new useful long-tail topic for IPNIA readers. Avoid duplicate or near-duplicate topics from this list: ${JSON.stringify(allAvoid)}.\n\nCreate an original 1,000–1,500 word article body plus five to seven FAQs. Include an H1 title field, introduction, at least five detailed H2 sections, useful H3 subsections, practical examples, actionable tips, and a conclusion. Avoid unsupported numeric facts. Include external source references only when needed for factual claims, and do not fabricate URLs.\n\nReturn this JSON shape: {"topic":"...","title":"...","excerpt":"...","category":"...","tags":["..."],"metaTitle":"...","metaDescription":"...","primaryKeyword":"...","secondaryKeywords":["..."],"featuredImageDescription":"...","imageAlt":"...","introduction":"...","sections":[{"heading":"...","paragraphs":["..."],"bullets":["..."],"subsections":[{"heading":"...","paragraphs":["..."],"bullets":["..."]}]}],"faqs":[{"question":"...","answer":"..."}],"conclusion":"...","internalLinks":[{"path":"/deals","label":"..."}],"sources":[{"title":"...","publisher":"...","url":"https://..."}]}.\n\nAllowed internal links: ${JSON.stringify(INTERNAL_PAGES)}. Featured image is a text description; do not return an image URL.`;
+  const user = `Choose one new useful long-tail topic for IPNIA readers. If editorial topics are configured, choose one suitable unused topic from this list: ${JSON.stringify(requestedTopics)}. Otherwise choose a relevant fresh topic. Avoid duplicate or near-duplicate topics from this list: ${JSON.stringify(allAvoid)}.\n\nCreate an original 1,000–1,500 word article body plus five to seven FAQs. Include an H1 title field, introduction, at least five detailed H2 sections, useful H3 subsections, practical examples, actionable tips, and a conclusion. Avoid unsupported numeric facts. Include external source references only when needed for factual claims, and do not fabricate URLs. Never state current exchange rates, prices, visa/entry rules, airline baggage policies, schedules, or hotel details as facts unless supported by verified source references. Label changeable details as subject to change and direct readers to the official provider for current terms.\n\nSet category to exactly one of: ${JSON.stringify(BLOG_CATEGORIES)}.\n\nReturn this JSON shape: {"topic":"...","title":"...","excerpt":"...","category":"...","tags":["..."],"metaTitle":"...","metaDescription":"...","primaryKeyword":"...","secondaryKeywords":["..."],"featuredImageDescription":"...","imageAlt":"...","introduction":"...","sections":[{"heading":"...","paragraphs":["..."],"bullets":["..."],"subsections":[{"heading":"...","paragraphs":["..."],"bullets":["..."]}]}],"faqs":[{"question":"...","answer":"..."}],"conclusion":"...","internalLinks":[{"path":"/deals","label":"..."}],"sources":[{"title":"...","publisher":"...","url":"https://..."}]}.\n\nAllowed internal links: ${JSON.stringify(INTERNAL_PAGES)}. Featured image is a text description; do not return an image URL.`;
   let lastError = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
@@ -312,17 +317,27 @@ async function runBlogGeneration({ trigger = "manual", slot = "manual", idempote
   if (!lockId) return { success: false, busy: true, message: "Another blog generation is running for today." };
   let generation;
   try {
-    const dailyLimit = Math.max(1, Math.min(10, Number(process.env.BLOG_DAILY_LIMIT || 3)));
+    const dailyLimit = Math.max(1, Math.min(3, Number(process.env.BLOG_DAILY_LIMIT || 3)));
     if (await dailyUsage(targetDay) >= dailyLimit) throw new Error(`The daily publication limit of ${dailyLimit} has been reached.`);
     generation = await BlogGeneration.findOneAndUpdate(
       { idempotencyKey: key },
       { $set: { dayKey: targetDay, slot, status: "running", startedAt: new Date(), leaseUntil: new Date(Date.now() + 15 * 60 * 1000), completedAt: null, error: "", trigger }, $inc: { attemptCount: 1 } },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
-    const article = await generateCandidate();
-    generation.topic = article.topic;
-    await generation.save();
-    const blog = await BlogPost.findOneAndUpdate({ generationKey: key }, { $setOnInsert: { ...article, generationKey: key, status: "published", generationMethod: "ollama", publishedAt: new Date() } }, { upsert: true, new: true, setDefaultsOnInsert: true });
+    let blog = await BlogPost.findOne({ generationKey: key });
+    if (!blog) {
+      const article = await generateCandidate();
+      generation.topic = article.topic;
+      await generation.save();
+      blog = await BlogPost.findOneAndUpdate({ generationKey: key }, { $setOnInsert: { ...article, generationKey: key, status: "draft", generationMethod: "ollama", publishedAt: null } }, { upsert: true, new: true, setDefaultsOnInsert: true });
+    }
+    if (!blog.featuredImage) {
+      blog.featuredImage = await createFeaturedImage(blog, key);
+      await blog.save();
+    }
+    blog.status = "published";
+    blog.publishedAt = new Date();
+    await blog.save();
     generation.status = "published";
     generation.leaseUntil = null;
     generation.blogId = blog._id;
@@ -355,29 +370,42 @@ async function getAutomationEnabled() {
 }
 
 async function setAutomationEnabled(enabled, userId) {
-  if (enabled) getConfig();
+  if (enabled) { getConfig(); imageConfig(); }
   return BlogAutomationSetting.findByIdAndUpdate("global", { $set: { enabled: Boolean(enabled), updatedBy: String(userId) } }, { new: true, upsert: true, setDefaultsOnInsert: true });
+}
+
+async function setEditorialTopics(topics, userId) {
+  if (!Array.isArray(topics) || topics.length > 100) throw new Error("Topics must be a list of up to 100 items.");
+  const normalized = [...new Set(topics.map((topic) => String(topic || "").trim()).filter(Boolean))];
+  if (normalized.some((topic) => topic.length < 5 || topic.length > 180)) throw new Error("Each topic must contain 5 to 180 characters.");
+  return BlogAutomationSetting.findByIdAndUpdate("global", { $set: { topics: normalized, updatedBy: String(userId) } }, { new: true, upsert: true, setDefaultsOnInsert: true });
 }
 
 async function getDashboardData() {
   const dayKey = istDayKey();
   const start = startOfIstDay(dayKey);
   const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-  const [total, published, failed, today, recent, enabled] = await Promise.all([
+  const monthStart = new Date(`${dayKey.slice(0, 7)}-01T00:00:00+05:30`);
+  const [total, published, failed, today, month, recent, enabled, settings] = await Promise.all([
     BlogGeneration.countDocuments({}),
     BlogPost.countDocuments({ status: "published" }),
     BlogGeneration.countDocuments({ status: "failed" }),
     BlogPost.countDocuments({ status: "published", publishedAt: { $gte: start, $lt: end } }),
+    BlogPost.countDocuments({ status: "published", publishedAt: { $gte: monthStart } }),
     BlogGeneration.find().sort({ createdAt: -1 }).limit(30).populate("blogId", "title slug").lean(),
     getAutomationEnabled(),
+    BlogAutomationSetting.findById("global").select("topics").lean(),
   ]);
   let ollamaConfigured = false;
   try { getConfig(); ollamaConfigured = true; } catch { /* Missing provider config is shown in the admin UI. */ }
-  return { totalGenerated: total, totalPublished: published, failedGenerations: failed, blogsPublishedToday: today, dailyTarget: Math.max(1, Math.min(10, Number(process.env.BLOG_DAILY_LIMIT || 3))), automationEnabled: enabled, recent, ollamaConfigured, schedule: String(process.env.BLOG_SCHEDULE_TIMES || "09:00,14:00,19:00").split(",").map((x) => x.trim()) };
+  let imageConfigured = false;
+  try { imageConfig(); imageConfigured = true; } catch { /* Image setup status is shown to administrators. */ }
+  return { totalGenerated: total, totalPublished: published, failedGenerations: failed, blogsPublishedToday: today, blogsPublishedThisMonth: month, dailyTarget: Math.max(1, Math.min(3, Number(process.env.BLOG_DAILY_LIMIT || 3))), automationEnabled: enabled, recent, topics: settings?.topics || [], ollamaConfigured, imageConfigured, schedule: String(process.env.BLOG_SCHEDULE_TIMES || "09:00,14:00,19:00").split(",").map((x) => x.trim()) };
 }
 
 module.exports = {
   INTERNAL_PAGES,
+  BLOG_CATEGORIES,
   callOllama,
   generateCandidate,
   getConfig,
@@ -386,6 +414,7 @@ module.exports = {
   istDayKey,
   runBlogGeneration,
   setAutomationEnabled,
+  setEditorialTopics,
   slugify,
   topicSimilarity,
   verifySources,

@@ -5,6 +5,7 @@ const { randomUUID } = require("node:crypto");
 let featuredDealsCache = null;
 let featuredDealsExpiresAt = 0;
 let featuredDealsInFlight = null;
+let featuredDealsRetryAfter = 0;
 
 class DuffelApiError extends Error {
   constructor(message, { status = 502, code = "DUFFEL_ERROR", details = null } = {}) {
@@ -427,44 +428,28 @@ async function getFeaturedFlightDeals() {
   if (!config.isConfigured || config.isTestKey) {
     throw new DuffelApiError("Live flight deals are not configured.", { status: 503, code: "DUFFEL_LIVE_NOT_CONFIGURED" });
   }
-  const cachedOffersCurrent = featuredDealsCache && [
-    ...featuredDealsCache.monthlyDeals.map((deal) => deal.offer),
-    ...featuredDealsCache.dailyDeals.flatMap((deal) => deal.offers),
-  ].every((offer) => !offer.expiresAt || new Date(offer.expiresAt).getTime() > Date.now());
-  if (featuredDealsCache && featuredDealsExpiresAt > Date.now() && cachedOffersCurrent) return { ...featuredDealsCache, cached: true };
+  const currentOffer = (offer) => !offer.expiresAt || new Date(offer.expiresAt).getTime() > Date.now();
+  if (featuredDealsCache && featuredDealsExpiresAt > Date.now()) {
+    const monthlyDeals = featuredDealsCache.monthlyDeals.filter((deal) => currentOffer(deal.offer));
+    const dailyDeals = featuredDealsCache.dailyDeals.map((deal) => ({ ...deal, offers: deal.offers.filter(currentOffer) })).filter((deal) => deal.offers.length);
+    if (monthlyDeals.length || dailyDeals.length || (!featuredDealsCache.monthlyDeals.length && !featuredDealsCache.dailyDeals.length)) {
+      return { ...featuredDealsCache, monthlyDeals, dailyDeals, cached: true };
+    }
+  }
+  if (featuredDealsRetryAfter > Date.now()) throw new DuffelApiError("Live flight deals are temporarily unavailable.", { status: 503, code: "DUFFEL_DEALS_RETRY_LATER" });
   if (featuredDealsInFlight) return featuredDealsInFlight;
 
   featuredDealsInFlight = (async () => {
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
-    const [currentYear, currentMonth] = today.split("-").map(Number);
-    const routes = [{ origin: "DEL", destination: "BOM" }, { origin: "DEL", destination: "DXB" }];
-    const searchedDates = [15, 28];
-    const requests = [];
-    for (let offset = 0; offset < 3; offset += 1) {
-      const date = new Date(Date.UTC(currentYear, currentMonth - 1 + offset, 1));
-      const year = date.getUTCFullYear();
-      const month = date.getUTCMonth() + 1;
-      const monthKey = `${year}-${String(month).padStart(2, "0")}`;
-      const lastDay = new Date(year, month, 0).getDate();
-      for (const route of routes) {
-        for (const day of searchedDates) {
-          if (day > lastDay) continue;
-          const departureDate = `${monthKey}-${String(day).padStart(2, "0")}`;
-          if (departureDate < today) continue;
-          requests.push({ ...route, departureDate, month: monthKey, returnDate: null, adults: 1, children: 0, infants: 0, cabinClass: "economy", maxConnections: null });
-        }
-      }
-    }
+    const requests = require("./flightDealSchedule").dealSchedule();
+    if (!requests.length) throw new DuffelApiError("No flight deal routes are configured.", { status: 503, code: "DEALS_NOT_CONFIGURED" });
 
     const results = new Array(requests.length);
     let nextSearch = 0;
-    const workers = Array.from({ length: Math.min(4, requests.length) }, async () => {
+    const workers = Array.from({ length: Math.min(2, requests.length) }, async () => {
       while (nextSearch < requests.length) {
         const index = nextSearch++;
         const request = requests[index];
-        let errorCode = null;
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-          try {
+        try {
             const response = await createOfferRequest(request);
             const offers = response.liveMode
               ? response.flights.filter((offer) => offer.liveMode).sort((a, b) => {
@@ -476,20 +461,15 @@ async function getFeaturedFlightDeals() {
               })
               : [];
             results[index] = { request, offerRequestId: response.offerRequestId, offers, error: response.liveMode ? null : "NON_LIVE_MODE" };
-            errorCode = null;
-            break;
-          } catch (error) {
-            errorCode = error.code || "DUFFEL_SEARCH_FAILED";
-            if (error.status !== 429 || attempt === 2) break;
-            await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
-          }
+        } catch (error) {
+          results[index] = { request, offerRequestId: null, offers: [], error: error.code || "DUFFEL_SEARCH_FAILED" };
         }
-        if (!results[index]) results[index] = { request, offerRequestId: null, offers: [], error: errorCode };
       }
     });
     await Promise.all(workers);
 
     if (results.length && results.every((result) => result.error)) {
+      featuredDealsRetryAfter = Date.now() + 60000;
       throw new DuffelApiError("Unable to load live flight deals right now.", { status: 502, code: "DUFFEL_DEALS_FAILED" });
     }
     const dailyDeals = [];
@@ -516,7 +496,7 @@ async function getFeaturedFlightDeals() {
     const failedSearchCount = results.filter((result) => result.error).length;
     const value = { success: true, liveMode: true, monthlyDeals, dailyDeals, failedSearchCount, cached: false, generatedAt: new Date().toISOString() };
     featuredDealsCache = value;
-    featuredDealsExpiresAt = Date.now() + 10 * 60 * 1000;
+    featuredDealsExpiresAt = Date.now() + 30 * 60 * 1000;
     console.info("[flight-deals] refreshed", {
       searches: requests.length,
       datesWithOffers: dailyDeals.length,

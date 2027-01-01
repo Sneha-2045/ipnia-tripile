@@ -8,6 +8,8 @@ const integrations = {
   googlePlaces: ["GOOGLE_PLACES_API_KEY"],
   gemini: ["GEMINI_API_KEY"],
   ollama: ["OLLAMA_BASE_URL", "OLLAMA_MODEL", "OLLAMA_API_KEY"],
+  replicate: ["REPLICATE_API_TOKEN"],
+  cloudinary: ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"],
 };
 
 function integrationStatus() {

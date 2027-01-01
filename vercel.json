@@ -1,9 +1,52 @@
 {
   "rewrites": [
     {
+      "source": "/blog/bangkok-travel-guide",
+      "destination": "/blog/bangkok-travel-guide.html"
+    },
+    {
+      "source": "/blog/phuket-krabi-holiday-guide",
+      "destination": "/blog/phuket-krabi-holiday-guide.html"
+    },
+    {
+      "source": "/blog/chiang-mai-travel-guide",
+      "destination": "/blog/chiang-mai-travel-guide.html"
+    },
+    {
+      "source": "/blog/kuala-lumpur-holiday-guide",
+      "destination": "/blog/kuala-lumpur-holiday-guide.html"
+    },
+    {
+      "source": "/blog/langkawi-island-holiday",
+      "destination": "/blog/langkawi-island-holiday.html"
+    },
+    {
+      "source": "/blog/hanoi-ha-long-bay-travel-guide",
+      "destination": "/blog/hanoi-ha-long-bay-travel-guide.html"
+    },
+    {
+      "source": "/blog/da-nang-hoi-an-holiday",
+      "destination": "/blog/da-nang-hoi-an-holiday.html"
+    },
+    {
+      "source": "/blog/ho-chi-minh-city-mekong-delta",
+      "destination": "/blog/ho-chi-minh-city-mekong-delta.html"
+    },
+    {
+      "source": "/blog/beijing-travel-guide",
+      "destination": "/blog/beijing-travel-guide.html"
+    },
+    {
+      "source": "/blog/shanghai-travel-guide",
+      "destination": "/blog/shanghai-travel-guide.html"
+    },
+    {
       "source": "/sitemaps/sitemap-blog-live.xml",
       "destination": "https://ipnia-tripile-p1c1.onrender.com/api/blog/sitemap.xml"
     },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }

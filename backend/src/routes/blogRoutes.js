@@ -14,6 +14,7 @@ router.get("/admin/connectivity", requireAdmin, controller.connectivity);
 router.get("/admin/posts", requireAdmin, controller.adminPosts);
 router.get("/admin/logs", requireAdmin, controller.logs);
 router.patch("/admin/automation", requireAdmin, adminLimiter, controller.updateAutomation);
+router.patch("/admin/topics", requireAdmin, adminLimiter, controller.updateTopics);
 router.post("/admin/generate", requireAdmin, adminLimiter, controller.generate);
 router.patch("/admin/posts/:id", requireAdmin, adminLimiter, controller.updatePost);
 router.patch("/admin/posts/:id/status", requireAdmin, adminLimiter, controller.setPostStatus);

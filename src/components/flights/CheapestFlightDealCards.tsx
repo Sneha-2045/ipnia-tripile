@@ -3,9 +3,10 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Clock3, Plane, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getAirportByCode } from "@/data/airports";
-import { formatFlightInr } from "@/services/flightSearchApi";
+import { formatMoney } from "@/services/flightSearchApi";
 import { getFeaturedFlightDealCards, type FlightDealCardsResponse } from "@/services/flightDealCards";
 import type { NormalizedFlightOffer } from "@/types/duffelFlight";
+import { flightDealLink } from "@/lib/flightDealLink";
 
 type Props = { compact?: boolean };
 
@@ -24,11 +25,6 @@ function offerDetails(offer: NormalizedFlightOffer) {
     stops: offer.stops === 0 ? "Non-stop" : `${offer.stops} stop${offer.stops === 1 ? "" : "s"}`,
   };
 }
-function resultLink(origin: string, destination: string, date: string, offerId: string) {
-  const query = new URLSearchParams({ from: origin, to: destination, departure: date, adults: "1", children: "0", infants: "0", cabin: "economy", tripType: "oneway", offerId });
-  return `/flights/search?${query.toString()}`;
-}
-
 function AirlineMark({ offer, airline }: { offer: NormalizedFlightOffer; airline: string }) {
   return offer.primaryLogoUrl ? (
     <img src={offer.primaryLogoUrl} alt={`${airline} logo`} className="h-10 w-10 rounded-xl bg-white p-1.5 object-contain" loading="lazy" />
@@ -43,7 +39,7 @@ function DealCard({ offer, origin, destination, date, kind, month, cached }: {
 }) {
   const airline = offerAirline(offer);
   const details = offerDetails(offer);
-  const href = resultLink(origin, destination, date, offer.id);
+  const href = flightDealLink(origin, destination, date, offer.id);
   return (
     <Link to={href} className="group flex h-full flex-col justify-between rounded-2xl border border-[#d9e3ef] bg-gradient-to-br from-white to-[#f5f8fc] p-4 shadow-[0_12px_32px_rgba(16,42,72,0.10)] transition hover:-translate-y-1 hover:border-[#d6ad45] hover:shadow-[0_18px_40px_rgba(16,42,72,0.16)] sm:p-5">
       <div>
@@ -60,13 +56,13 @@ function DealCard({ offer, origin, destination, date, kind, month, cached }: {
           <div className="min-w-0 text-right"><p className="truncate text-lg font-bold text-[#17365a]">{city(destination)}</p><p className="text-xs text-[#64758a]">{destination}</p></div>
         </div>
         {kind === "monthly" ? (
-          <p className="rounded-xl bg-[#edf3f9] px-3 py-2 text-xs text-[#51647b]">Lowest fare found on <span className="font-semibold text-[#17365a]">{dateLabel(date)}</span> among the dates checked for {monthLabel(month!)}.</p>
+          <p className="rounded-xl bg-[#edf3f9] px-3 py-2 text-xs text-[#51647b]">Lowest checked fare on <span className="font-semibold text-[#17365a]">{dateLabel(date)}</span> · {details.duration} · {details.stops}</p>
         ) : (
           <p className="flex flex-wrap gap-x-3 gap-y-1 rounded-xl bg-[#edf3f9] px-3 py-2 text-xs text-[#51647b]"><span>{dateLabel(date)}</span><span>{details.departure}</span><span>{details.duration}</span><span>{details.stops}</span></p>
         )}
       </div>
       <div className="mt-4 flex items-end justify-between gap-2 border-t border-[#d9e3ef] pt-4">
-        <div><p className="text-[10px] uppercase tracking-wider text-[#64758a]">{kind === "monthly" ? "Lowest checked fare" : "Available fare"}</p><p className="mt-0.5 text-2xl font-extrabold text-[#9a6d0b]">{formatFlightInr(offer)}</p>{offer.inrDisplay?.estimated && <p className="text-xs text-[#64758a]">Estimate · <a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Rates by ExchangeRate-API</a></p>}</div>
+        <div><p className="text-[10px] uppercase tracking-wider text-[#64758a]">{kind === "monthly" ? "Lowest checked fare" : "Duffel fare"}</p><p className="mt-0.5 text-2xl font-extrabold text-[#9a6d0b]">{formatMoney(offer.providerAmount, offer.providerCurrency)}</p><p className="text-xs text-[#64758a]">{offer.providerCurrency}</p></div>
         <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#17365a] group-hover:text-[#9a6d0b]">{kind === "monthly" ? "Explore Flights" : "View Flight"}<ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></span>
       </div>
       <p className="mt-3 text-[10px] text-[#64758a]">{cached ? "Cached offer" : "Price verified"} · checked {new Date(offer.priceVerifiedAt).toLocaleString()}</p>
@@ -79,18 +75,21 @@ export function CheapestFlightDealCards({ compact = false }: Props) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [dailyLimit, setDailyLimit] = useState(compact ? 4 : 12);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError("");
     getFeaturedFlightDealCards().then((result) => {
       if (!active) return;
       setData(result);
       setError("");
-    }).catch((err) => {
-      if (active) setError(err instanceof Error ? err.message : "Live deals are temporarily unavailable.");
+    }).catch(() => {
+      if (active) setError("Flight deals are temporarily unavailable. You can still search for flights.");
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
 
   const monthlyDeals = (data?.monthlyDeals || []).slice(0, compact ? 3 : undefined);
   const dailyDeals = (data?.dailyDeals || []).slice(0, dailyLimit);
@@ -108,7 +107,7 @@ export function CheapestFlightDealCards({ compact = false }: Props) {
       </div>
 
       {loading && <div role="status" className="flex items-center gap-3 rounded-2xl border border-[#d9e3ef] bg-white p-5 text-[#51647b]"><RefreshCw className="h-4 w-4 animate-spin text-[#9a6d0b]" />Loading verified flight deals…</div>}
-      {error && !loading && <div className="rounded-2xl border border-[#d9e3ef] bg-white p-5 text-[#51647b]">{error}</div>}
+      {error && !loading && <div role="status" className="rounded-2xl border border-[#d9e3ef] bg-white p-5 text-[#51647b]"><p>{error}</p><div className="mt-3 flex flex-wrap gap-3"><Button variant="outline" onClick={() => setAttempt((value) => value + 1)}><RefreshCw className="mr-2 h-4 w-4"/>Try again</Button><Button asChild><Link to="/flights/search">Search flights</Link></Button></div></div>}
 
       {!loading && !error && data && <>
         <section aria-labelledby="monthly-flight-deals-heading" className="mb-10">
@@ -122,7 +121,7 @@ export function CheapestFlightDealCards({ compact = false }: Props) {
           {!compact && dailyDeals.length > dailyLimit && <div className="mt-6 text-center"><Button variant="outline" onClick={() => setDailyLimit((limit) => limit + 8)} className="border-[#c59a32] text-[#17365a] hover:bg-[#fff7df]">Load More Deals</Button></div>}
         </section>
         {data.failedSearchCount > 0 && <p className="mt-4 rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900">{data.failedSearchCount} scheduled flight search{data.failedSearchCount === 1 ? " was" : "es were"} unavailable. Only fares returned by successful live searches are shown.</p>}
-        <p className="mt-6 text-xs text-[#64758a]">Prices are checked fares, cached for up to 10 minutes, and may change. Monthly deals are based only on the displayed searched date. The selected offer is revalidated at checkout.</p>
+        <p className="mt-6 text-xs text-[#64758a]">Fares are based on sampled dates and may change. The selected offer is revalidated at checkout.</p>
       </>}
     </section>
   );

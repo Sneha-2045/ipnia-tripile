@@ -9,6 +9,8 @@ export type BlogPost = {
   excerpt: string;
   content: string;
   category: string;
+  country?: string;
+  author?: string;
   tags: string[];
   metaTitle: string;
   metaDescription: string;
@@ -47,7 +49,7 @@ async function request<T>(path: string, options: RequestInit = {}, authenticated
 }
 
 export function listPublishedBlogs() {
-  return request<{ success: true; posts: BlogPost[]; categories: string[] }>("/?limit=100");
+  return request<{ success: true; posts: BlogPost[]; popular: BlogPost[]; categories: string[] }>("/?limit=100");
 }
 export function getPublishedBlog(slug: string) {
   return request<{ success: true; post: BlogPost; related: BlogPost[] }>(`/${encodeURIComponent(slug)}`);
@@ -62,10 +64,13 @@ export function getBlogAdminLogs() {
   return request<{ success: true; activity: Record<string, unknown>[] }>("/admin/logs", {}, true);
 }
 export function getBlogOllamaStatus() {
-  return request<{ success: true; configured: boolean; reachable?: boolean; model?: string; modelAvailable?: boolean }>("/admin/connectivity", {}, true);
+  return request<{ success: true; configured: boolean; reachable?: boolean; model?: string; modelAvailable?: boolean; message?: string; image?: { configured?: boolean; reachable?: boolean; model?: string; message?: string } }>("/admin/connectivity", {}, true);
 }
 export function updateBlogAutomation(enabled: boolean) {
   return request<{ success: true; enabled: boolean }>("/admin/automation", { method: "PATCH", body: JSON.stringify({ enabled }) }, true);
+}
+export function updateBlogTopics(topics: string[]) {
+  return request<{ success: true; topics: string[] }>("/admin/topics", { method: "PATCH", body: JSON.stringify({ topics }) }, true);
 }
 export function generateBlogs(count: 1 | 3) {
   return request<{ success: boolean; results: { success: boolean; message?: string; blog?: BlogPost }[] }>("/admin/generate", { method: "POST", body: JSON.stringify({ count }) }, true);

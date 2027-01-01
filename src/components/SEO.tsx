@@ -10,6 +10,8 @@ type SEOProps = {
   ogType?: "website" | "article";
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   noIndex?: boolean;
+  exactTitle?: boolean;
+  imageAlt?: string;
 };
 
 const setMetaTag = (name: string, content: string, isProperty = false) => {
@@ -39,9 +41,9 @@ const setCanonical = (url: string) => {
   canonical.setAttribute("href", url);
 };
 
-const SEO = ({ title, description, path, keywords, image, jsonLd, ogType = "website", noIndex = false }: SEOProps) => {
+const SEO = ({ title, description, path, keywords, image, jsonLd, ogType = "website", noIndex = false, exactTitle = false, imageAlt }: SEOProps) => {
   useEffect(() => {
-    const fullTitle = title.includes("IPNIA") ? title : `${title} | IPNIA`;
+    const fullTitle = exactTitle || title.includes("IPNIA") ? title : `${title} | IPNIA`;
     const normalizedPath = path.startsWith("/") ? path : `/${path}`;
     // Always canonicalize to production HTTPS host (no www / query duplicates)
     const canonicalUrl = `${SITE_ORIGIN}${normalizedPath.split("?")[0]}`;
@@ -64,6 +66,7 @@ const SEO = ({ title, description, path, keywords, image, jsonLd, ogType = "webs
     setMetaTag("og:type", ogType, true);
     setMetaTag("og:url", canonicalUrl, true);
     setMetaTag("og:image", ogImage, true);
+    if (imageAlt) setMetaTag("og:image:alt", imageAlt, true);
 
     setMetaTag("twitter:card", "summary_large_image");
     setMetaTag("twitter:title", fullTitle);
@@ -90,7 +93,7 @@ const SEO = ({ title, description, path, keywords, image, jsonLd, ogType = "webs
       const existing = document.getElementById(scriptId);
       if (existing) existing.remove();
     };
-  }, [title, description, path, keywords, image, jsonLd, ogType, noIndex]);
+  }, [title, description, path, keywords, image, jsonLd, ogType, noIndex, exactTitle, imageAlt]);
 
   return null;
 };

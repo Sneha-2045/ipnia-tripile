@@ -1,0 +1,82 @@
+{
+  "bangkok-travel-guide": {
+    "file": "/assets/blog/destinations/bangkok-travel-guide.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Wat_Arun_on_the_sunset.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "creator": "Trip.with.taste",
+    "title": "File:Wat Arun on the sunset.jpg"
+  },
+  "phuket-krabi-holiday-guide": {
+    "file": "/assets/blog/destinations/phuket-krabi-holiday-guide.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Railay_beach,_Krabi_province,_Thailand_2018_5.jpg",
+    "license": "Public domain",
+    "licenseUrl": "",
+    "creator": "Karelj",
+    "title": "File:Railay beach, Krabi province, Thailand 2018 5.jpg"
+  },
+  "chiang-mai-travel-guide": {
+    "file": "/assets/blog/destinations/chiang-mai-travel-guide.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Doi_Suthep_Temple_Chiang_Mai_Thailand_9.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "creator": "Philip Nalangan",
+    "title": "File:Doi Suthep Temple Chiang Mai Thailand 9.jpg"
+  },
+  "kuala-lumpur-holiday-guide": {
+    "file": "/assets/blog/destinations/kuala-lumpur-holiday-guide.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Kuala_Lumpur,_Malaysia,_Petronas_Towers,_late_evening.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "creator": "Vyacheslav Argenberg",
+    "title": "File:Kuala Lumpur, Malaysia, Petronas Towers, late evening.jpg"
+  },
+  "langkawi-island-holiday": {
+    "file": "/assets/blog/destinations/langkawi-island-holiday.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Langkawi_Mangrove_Forest.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "creator": "Leonardo0511",
+    "title": "File:Langkawi Mangrove Forest.jpg"
+  },
+  "hanoi-ha-long-bay-travel-guide": {
+    "file": "/assets/blog/destinations/hanoi-ha-long-bay-travel-guide.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Ha_Long_Bay_-_Halong1407.jpg",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "creator": "lumoplank",
+    "title": "File:Ha Long Bay - Halong1407.jpg"
+  },
+  "da-nang-hoi-an-holiday": {
+    "file": "/assets/blog/destinations/da-nang-hoi-an-holiday.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:A_lantern_shop_in_Hoi_An_(3415884304).jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "creator": "Dennis G. Jarvis",
+    "title": "File:A lantern shop in Hoi An (3415884304).jpg"
+  },
+  "ho-chi-minh-city-mekong-delta": {
+    "file": "/assets/blog/destinations/ho-chi-minh-city-mekong-delta.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Ho_Chi_Minh_City_Skyline.jpg",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "creator": "Pimnl",
+    "title": "File:Ho Chi Minh City Skyline.jpg"
+  },
+  "beijing-travel-guide": {
+    "file": "/assets/blog/destinations/beijing-travel-guide.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:130420-D-V0565-030_(8678194924).jpg",
+    "license": "Public domain",
+    "licenseUrl": "",
+    "creator": "Chairman of the Joint Chiefs of Staff from Washington D.C, United States",
+    "title": "File:130420-D-V0565-030 (8678194924).jpg"
+  },
+  "shanghai-travel-guide": {
+    "file": "/assets/blog/destinations/shanghai-travel-guide.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:2014.11.15.190915_View_Night_Pudong_Bund_Shanghai.jpg",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "creator": "Hermann Luyken",
+    "title": "File:2014.11.15.190915 View Night Pudong Bund Shanghai.jpg"
+  }
+}

@@ -50,9 +50,12 @@ export function getFeaturedFlightDealCards(): Promise<FlightDealCardsResponse> {
   if (inFlight) return inFlight;
   inFlight = fetch(`${getApiBase()}/api/flights/deals`)
     .then(async (response) => {
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.success || data.liveMode !== true) {
-        throw new Error(data.message || "Live flight deals are temporarily unavailable.");
+        throw new Error("Live flight deals are temporarily unavailable.");
+      }
+      if (!Array.isArray(data.dailyDeals) || !Array.isArray(data.monthlyDeals)) {
+        throw new Error("Live flight deals are temporarily unavailable.");
       }
       const deals = data as FlightDealCardsResponse;
       for (const deal of deals.dailyDeals) {
@@ -75,7 +78,7 @@ export function getFeaturedFlightDealCards(): Promise<FlightDealCardsResponse> {
             offerRequestId: deal.offerRequestId,
             count: deal.offers.length,
             flights: deal.offers,
-            meta: { liveMode: true, priceSource: "duffel_live_api", cacheStatus: "calendar_cached" },
+            meta: { liveMode: true, priceSource: "duffel_live_api" },
           },
         });
       }
@@ -83,6 +86,7 @@ export function getFeaturedFlightDealCards(): Promise<FlightDealCardsResponse> {
       cacheExpiresAt = Date.now() + CACHE_TTL_MS;
       return deals;
     })
+    .catch(() => { throw new Error("Live flight deals are temporarily unavailable."); })
     .finally(() => { inFlight = null; });
   return inFlight;
 }

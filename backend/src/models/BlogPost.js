@@ -36,6 +36,7 @@ const blogPostSchema = new mongoose.Schema({
   publishedAt: { type: Date, default: null },
   generationMethod: { type: String, enum: ["ollama"], default: "ollama" },
   featured: { type: Boolean, default: false },
+  viewCount: { type: Number, default: 0, min: 0 },
 }, { timestamps: true });
 
 blogPostSchema.index({ status: 1, publishedAt: -1 });

@@ -5,6 +5,7 @@ import SEO from "@/components/SEO";
 import { PageShell } from "@/components/layout/PageShell";
 import { SITE_ORIGIN } from "@/lib/seo/site";
 import { listPublishedBlogs, type BlogPost } from "@/services/blogApi";
+import { editorialBlogs } from "@/lib/editorialBlogs";
 
 const posts = [
   {
@@ -124,22 +125,26 @@ const blogIndexJsonLd = {
 
 export default function BlogIndex() {
   const [generatedPosts, setGeneratedPosts] = useState<BlogPost[]>([]);
+  const [popularPosts, setPopularPosts] = useState<BlogPost[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
+  const [country, setCountry] = useState("All");
 
   useEffect(() => {
     let active = true;
     listPublishedBlogs().then((result) => {
       if (!active) return;
       setGeneratedPosts(result.posts || []);
+      setPopularPosts(result.popular || []);
       setCategories(result.categories || []);
     }).catch((error) => console.warn("Could not load published blog articles:", error.message));
     return () => { active = false; };
   }, []);
 
   const visiblePosts = useMemo(() => {
-    const generated = generatedPosts.map((post) => ({
+    const merged = [...editorialBlogs, ...generatedPosts.filter((post) => !editorialBlogs.some((item) => item.slug === post.slug))];
+    const generated = merged.map((post) => ({
       title: post.title,
       description: post.excerpt,
       image: post.featuredImage || "/assets/destinations/hero-travel.jpg",
@@ -148,6 +153,7 @@ export default function BlogIndex() {
       category: post.category,
       featured: post.featured,
       date: post.publishedAt || post.createdAt,
+      country: post.country || "",
     }));
     const generatedSlugs = new Set(generated.map((post) => post.path));
     const staticEntries = posts.filter((post) => !generatedSlugs.has(post.path)).map((post) => ({
@@ -155,12 +161,13 @@ export default function BlogIndex() {
       category: post.path.includes("hotels") || post.path.includes("resorts") || post.path.includes("airbnb") ? "Hotel Guides" : post.path.includes("flights") || post.path.includes("airport") ? "Flight Guides" : "Travel Planning",
       featured: false,
       date: "",
+      country: "",
     }));
     const all = [...generated, ...staticEntries].sort((a, b) => Number(b.featured) - Number(a.featured) || (b.date || "").localeCompare(a.date || ""));
     const normalizedQuery = query.trim().toLowerCase();
-    return all.filter((post) => (category === "All" || post.category === category)
+    return all.filter((post) => (category === "All" || post.category === category) && (country === "All" || post.country === country)
       && (!normalizedQuery || `${post.title} ${post.description} ${post.category}`.toLowerCase().includes(normalizedQuery)));
-  }, [category, generatedPosts, query]);
+  }, [category, country, generatedPosts, query]);
   const allCategories = [...new Set([...categories, "Flight Guides", "Hotel Guides", "Travel Planning"])];
 
   return (
@@ -182,19 +189,23 @@ export default function BlogIndex() {
               Practical flight advice and destination guides to help you plan your next journey.
             </p>
           </header>
-          <div className="mb-8 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_auto]">
+          <div className="mb-8 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_auto_auto]">
             <label className="flex items-center gap-3 rounded-xl border border-slate-200 px-4"><Search className="h-4 w-4 text-slate-500"/><span className="sr-only">Search travel articles</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search travel guides" className="h-12 min-w-0 flex-1 bg-transparent text-sm text-[#17324d] outline-none placeholder:text-slate-400"/></label>
             <label className="sr-only" htmlFor="blog-category">Filter by category</label>
             <select id="blog-category" value={category} onChange={(event) => setCategory(event.target.value)} className="h-12 rounded-xl border border-slate-200 bg-white px-4 text-sm text-[#17324d]"><option value="All">All categories</option>{allCategories.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+            <label className="sr-only" htmlFor="blog-country">Filter by country</label>
+            <select id="blog-country" value={country} onChange={(event) => setCountry(event.target.value)} className="h-12 rounded-xl border border-slate-200 bg-white px-4 text-sm text-[#17324d]"><option value="All">All countries</option>{[...new Set(editorialBlogs.map((post) => post.country).filter(Boolean))].sort().map((value) => <option key={value} value={value}>{value}</option>)}</select>
           </div>
+          {popularPosts.length > 0 && category === "All" && !query.trim() && <section className="mb-9"><h2 className="mb-4 font-serif text-2xl font-bold text-[#17324d]">Popular travel guides</h2><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{popularPosts.map((post) => <Link key={post._id} to={`/blog/${post.slug}`} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm hover:shadow-md"><img src={post.featuredImage} alt={post.imageAlt} className="h-36 w-full object-cover"/><div className="p-4"><p className="text-xs font-semibold uppercase tracking-wide text-[#946b19]">{post.category}</p><h3 className="mt-2 font-bold leading-snug text-[#17324d]">{post.title}</h3></div></Link>)}</div></section>}
           {visiblePosts.length === 0 ? <p className="rounded-2xl bg-white p-8 text-center text-slate-600">No articles match that search.</p> : <div className="grid gap-6 md:grid-cols-2">
             {visiblePosts.map((post) => (
               <article key={post.path} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
                 <Link to={post.path} className="group block focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600">
-                  <img src={post.image} alt={post.imageAlt} className="h-56 w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+                  <img src={post.image} alt={post.imageAlt} loading="lazy" decoding="async" className="h-56 w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
                   <div className="p-6">
-                    <div className="mb-2 flex items-center justify-between gap-3 text-xs font-semibold uppercase tracking-wider text-[#946b19]"><span>{post.category}</span>{post.featured && <span>Featured</span>}</div>
+                    <div className="mb-2 flex items-center justify-between gap-3 text-xs font-semibold uppercase tracking-wider text-[#946b19]"><span>{post.country || post.category}</span>{post.featured && <span>Featured</span>}</div>
                     <h2 className="text-2xl font-bold text-[#17324d] group-hover:text-[#805d12]">{post.title}</h2>
+                    {post.date && <time dateTime={post.date} className="mt-2 block text-xs text-slate-500">{new Date(post.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</time>}
                     <p className="mt-3 leading-7 text-slate-600">{post.description}</p>
                     <span className="mt-5 inline-flex font-semibold text-[#805d12]">Read guide <span aria-hidden="true" className="ml-2">→</span></span>
                   </div>
