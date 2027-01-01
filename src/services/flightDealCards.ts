@@ -27,6 +27,8 @@ export type DiscoveryFeed = {
   generatedAt: string | null;
   feedStatus?: "ready" | "paused" | "disabled" | "collecting";
   nextCheckAt?: string | null;
+  market?: string | null;
+  markets?: { code: string; name: string; shortName: string }[];
 };
 
 export async function getDiscoveredFlightDeals(params: URLSearchParams, signal: AbortSignal): Promise<DiscoveryFeed> {

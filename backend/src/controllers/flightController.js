@@ -1,8 +1,12 @@
 const { readDeals, discoveryMetrics } = require("../services/flightDealDiscovery");
 const { createOfferRequest, streamBatchOfferRequest, DuffelApiError } = require("../services/duffelService");
+const { byMarket } = require("../services/flightMarketCatalog");
 
 async function getFlightDeals(req, res, next) {
   try {
+    if (req.query.market !== undefined && !byMarket.has(req.query.market)) {
+      return res.status(400).json({ success: false, message: "Unknown flight market." });
+    }
     const deals = await readDeals(req.query);
     res.set("Cache-Control", "public, max-age=30");
     return res.status(200).json(deals);

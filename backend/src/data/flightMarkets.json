@@ -1,0 +1,14 @@
+[
+  {"code":"IN","name":"India","shortName":"India","airports":["DEL","BOM","BLR","HYD","MAA","CCU","GOI","GOX","AMD","PNQ","ATQ","IXC","COK","CCJ"],"internationalAirports":["DXB","SIN","BKK","LHR","KUL"]},
+  {"code":"US","name":"United States","shortName":"USA","airports":["JFK","LAX","SFO","ORD","MIA","MCO","EWR","ATL","DFW","SEA","BOS","DEN","IAD","LAS"],"internationalAirports":["LHR","CDG","NRT","FRA","YYZ"]},
+  {"code":"GB","name":"United Kingdom","shortName":"UK","airports":["LHR","EDI","MAN","GLA","LGW","BHX","BRS","STN","NCL","BFS"],"internationalAirports":["CDG","DXB","JFK","AMS","FRA"]},
+  {"code":"AE","name":"United Arab Emirates","shortName":"UAE","airports":["DXB","AUH","SHJ","DWC","FJR","RKT"],"internationalAirports":["DEL","BOM","LHR","SIN","BKK"]},
+  {"code":"SG","name":"Singapore","shortName":"Singapore","airports":["SIN"],"internationalAirports":["BKK","KUL","DEL","SYD","HND"]},
+  {"code":"MY","name":"Malaysia","shortName":"Malaysia","airports":["KUL","PEN","BKI","KCH","JHB","LGK","SZB"],"internationalAirports":["SIN","BKK","CGK","HKT","DXB"]},
+  {"code":"TH","name":"Thailand","shortName":"Thailand","airports":["BKK","HKT","CNX","DMK","KBV","USM","HDY"],"internationalAirports":["SIN","KUL","DEL","HKG","NRT"]},
+  {"code":"AU","name":"Australia","shortName":"Australia","airports":["SYD","MEL","BNE","PER","ADL","CNS","HBA","OOL","DRW"],"internationalAirports":["SIN","NRT","BKK","DXB","KUL"]},
+  {"code":"CA","name":"Canada","shortName":"Canada","airports":["YYZ","YVR","YUL","YYC","YEG","YOW","YHZ","YWG","YYJ"],"internationalAirports":["JFK","LHR","CDG","MEX","HND"]},
+  {"code":"DE","name":"Germany","shortName":"Germany","airports":["FRA","MUC","BER","DUS","HAM","CGN","STR","HAJ"],"internationalAirports":["LHR","CDG","JFK","DXB","VIE"]},
+  {"code":"FR","name":"France","shortName":"France","airports":["CDG","ORY","NCE","LYS","MRS","TLS","BOD","NTE"],"internationalAirports":["LHR","FRA","JFK","DXB","BCN"]},
+  {"code":"JP","name":"Japan","shortName":"Japan","airports":["HND","NRT","KIX","CTS","FUK","OKA","ITM","NGO","HIJ"],"internationalAirports":["ICN","TPE","SIN","BKK","LAX"]}
+]

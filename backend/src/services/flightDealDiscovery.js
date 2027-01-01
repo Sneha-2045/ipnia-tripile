@@ -3,7 +3,9 @@ const { randomUUID } = require("node:crypto");
 const { getDuffelConfig } = require("../config/duffel");
 const { DiscoveryState, DiscoverySearch, DiscoveryDeal } = require("../models/FlightDiscovery");
 const { createOfferRequest } = require("./duffelService");
-const { airports, byCode, slots, candidateAt } = require("./flightDiscoveryCatalog");
+const { airports, byCode, slots } = require("./flightDiscoveryCatalog");
+const { markets, byMarket, marketCandidateAt } = require("./flightMarketCatalog");
+const marketOrigins = markets.flatMap(m => m.airports);
 
 const STATE = "global";
 const HOUR = 3600000;
@@ -80,7 +82,7 @@ async function runBatch() {
     const state = await acquire(new Date());
     if (!state) return;
     leased = true;
-    let cursor = state.cursor || 0;
+    let cursor = state.marketCursor || 0;
     let daily = state.budgetDay === new Date().toISOString().slice(0, 10) ? state.dailySearches || 0 : 0;
     let attempts = 0, foundRoutes = 0;
     const rejectedAirports = state.rejectedAirports || {};
@@ -91,6 +93,7 @@ async function runBatch() {
     // at least one slot for new discovery in each batch.
     const due = await DiscoverySearch.findOne({
       refreshDue: true, nextSearchAt: { $lte: new Date() },
+      origin: { $in: marketOrigins },
       departureDate: { $gte: new Date().toISOString().slice(0, 10) },
     }).sort({ nextSearchAt: 1 }).lean();
     // Bound both provider calls and database lookups when recent searches are skipped.
@@ -100,8 +103,8 @@ async function runBatch() {
       if (refresh) {
         route = { origin: due.origin, destination: due.destination, departureDate: due.departureDate };
       } else {
-        route = candidateAt(cursor++);
-        await DiscoveryState.updateOne({ _id: STATE, leaseOwner: owner }, { $set: { cursor } });
+        route = marketCandidateAt(cursor++);
+        await DiscoveryState.updateOne({ _id: STATE, leaseOwner: owner }, { $set: { marketCursor: cursor } });
       }
       if (!route) continue;
       if ([route.origin, route.destination].some(code => new Date(rejectedAirports[code] || 0) > new Date())) continue;
@@ -120,7 +123,7 @@ async function runBatch() {
       await DiscoveryState.updateOne({ _id: STATE, leaseOwner: owner }, {
         $set: { budgetDay: day, dailySearches: daily }, $inc: { searches: 1 },
       });
-      await DiscoverySearch.updateOne({ _id: key }, { $set: {
+      await DiscoverySearch.updateOne({ _id: key }, { $inc: { attempts: 1 }, $set: {
         ...route, lastAttemptAt: now, nextSearchAt: new Date(now.getTime() + opts.refresh),
         outcome: "started", refreshDue: false, refreshCount: refresh ? (previous.refreshCount || 0) + 1 : 0, cleanupAt: new Date(now.getTime() + 90 * DAY),
       } }, { upsert: true });
@@ -135,7 +138,8 @@ async function runBatch() {
         const refreshCount = refresh ? (previous.refreshCount || 0) + 1 : 0;
         const earliestExpiry = deals.length ? Math.min(...deals.map(d => d.expiresAt.getTime())) : 0;
         const refreshDue = Boolean(deals.length && refreshCount < 2 && earliestExpiry > now.getTime() + 6 * 60000);
-        await DiscoverySearch.updateOne({ _id: key }, { $set: {
+        await DiscoverySearch.updateOne({ _id: key }, { $inc: { successfulSearches: 1, acceptedOffers: deals.length }, $set: {
+          lastSuccessAt: now,
           outcome: "success", offerCount: deals.length, hasOffers: Boolean(previous?.hasOffers || deals.length),
           refreshDue, nextSearchAt: new Date(refreshDue ? Math.max(now.getTime() + 60000, earliestExpiry - opts.interval - 5 * 60000) : now.getTime() + opts.refresh),
         }, $addToSet: { airlines: { $each: [...new Set(deals.map(d => d.airlineKey))] } } });
@@ -198,6 +202,7 @@ function stopFlightDiscovery() {
 
 function feedQuery(query, now = new Date()) {
   const match = { expiresAt: { $gt: now }, departureDate: { $gte: now.toISOString().slice(0, 10) } };
+  if (byMarket.has(query.market)) match.originCountry = query.market;
   if (query.type === "domestic") match.domestic = true;
   if (query.type === "international") match.domestic = false;
   if (typeof query.airline === "string" && query.airline.length <= 100) match.airlineKey = query.airline;
@@ -207,9 +212,18 @@ function feedQuery(query, now = new Date()) {
 }
 
 const feedCache = new Map();
+// Compare only like currencies. Across dates and airlines, retain the lowest
+// currently valid fare for each directed airport pair and currency.
+function marketRouteStages() {
+  return [
+    { $sort: { currency: 1, amount: 1, checkedAt: -1, _id: 1 } },
+    { $group: { _id: { route: "$routeKey", currency: "$currency" }, deal: { $first: "$$ROOT" } } },
+    { $replaceRoot: { newRoot: "$deal" } },
+  ];
+}
 async function readDeals(query = {}) {
   const started = Date.now();
-  const cacheKey = JSON.stringify(["type", "airline", "currency", "date", "sort", "diverse", "limit", "page"].map(k => query[k] || ""));
+  const cacheKey = JSON.stringify(["market", "type", "airline", "currency", "date", "sort", "diverse", "limit", "page"].map(k => query[k] || ""));
   const cached = feedCache.get(cacheKey);
   if (cached && cached.until > started) {
     return { ...cached.value, items: cached.value.items.filter(item => new Date(item.expiresAt).getTime() > started),
@@ -220,10 +234,11 @@ async function readDeals(query = {}) {
   const match = feedQuery(query);
   // Prices in different currencies are never compared numerically.
   const priceOrder = query.sort === "price_desc" ? -1 : 1;
-  const diverse = query.diverse === "true";
+  const market = byMarket.has(query.market);
+  const diverse = !market && query.diverse === "true";
   const pipeline = [
     { $match: match },
-    ...itineraryStages(),
+    ...(market ? marketRouteStages() : itineraryStages()),
     { $setWindowFields: { partitionBy: "$destination", output: { destinationCount: { $count: {} } } } },
     ...(diverse ? diversityStages() : []),
   ];
@@ -238,14 +253,16 @@ async function readDeals(query = {}) {
     total: [{ $count: "count" }],
   } });
   const [result] = await DiscoveryDeal.aggregate(pipeline).allowDiskUse(true);
-  const optionsMatch = feedQuery({});
+  const optionsMatch = feedQuery(market ? { market: query.market } : {});
   const [airlines, currencies, state] = await Promise.all([
     DiscoveryDeal.aggregate([{ $match: optionsMatch }, { $group: { _id: "$airlineKey", name: { $first: "$airline" } } }, { $sort: { name: 1 } }]),
     DiscoveryDeal.distinct("currency", optionsMatch),
     DiscoveryState.findById(STATE).lean(),
   ]);
   const items = result?.items || [];
-  const value = { success: true, liveMode: true, items, total: result?.total?.[0]?.count || 0,
+  const value = { success: true, liveMode: true, items, market: market ? query.market : null,
+    markets: markets.map(({ code, name, shortName }) => ({ code, name, shortName })),
+    total: result?.total?.[0]?.count || 0,
     page, limit, airlines: airlines.map(a => ({ key: a._id, name: a.name })), currencies,
     generatedAt: state?.lastBatchAt || null,
     feedStatus: items.length ? "ready" : state?.cooldownUntil && state.cooldownUntil > new Date() ? "paused"
@@ -256,6 +273,39 @@ async function readDeals(query = {}) {
   const earliest = value.items.length ? Math.min(...value.items.map(item => new Date(item.expiresAt).getTime())) : started + 15000;
   feedCache.set(cacheKey, { value, until: Math.min(Date.now() + 15000, earliest) });
   return { ...value, cacheHit: false, cacheReadMs: Date.now() - started };
+}
+
+async function marketMetrics() {
+  const now = new Date();
+  const [searches, live] = await Promise.all([
+    DiscoverySearch.aggregate([{ $group: {
+      _id: { origin: "$origin", destination: "$destination" },
+      searches: { $sum: { $ifNull: ["$attempts", 1] } },
+      successes: { $sum: { $ifNull: ["$successfulSearches", { $cond: [{ $eq: ["$outcome", "success"] }, 1, 0] }] } },
+      offersFound: { $sum: { $ifNull: ["$acceptedOffers", { $ifNull: ["$offerCount", 0] }] } },
+      lastSuccess: { $max: { $ifNull: ["$lastSuccessAt", { $cond: [{ $eq: ["$outcome", "success"] }, "$lastAttemptAt", null] }] } },
+    } }]),
+    DiscoveryDeal.aggregate([
+      { $match: { ...feedQuery({}, now), originCountry: { $in: [...byMarket.keys()] } } },
+      { $sort: { originCountry: 1, currency: 1, amount: 1, _id: 1 } },
+      { $group: { _id: { market: "$originCountry", currency: "$currency" },
+        cheapest: { $first: { amount: "$amount", origin: "$origin", destination: "$destination", departureDate: "$departureDate" } },
+        offers: { $sum: 1 }, airlines: { $addToSet: "$airlineKey" } } },
+    ]),
+  ]);
+  return markets.map(m => {
+    const routes = searches.filter(s => byCode.get(s._id.origin)?.country === m.code);
+    const offers = live.filter(s => s._id.market === m.code);
+    const dates = routes.map(s => s.lastSuccess).filter(Boolean).map(d => new Date(d).getTime());
+    return { code: m.code, name: m.name, routesSearched: routes.length,
+      searches: routes.reduce((n, s) => n + s.searches, 0),
+      successfulSearches: routes.reduce((n, s) => n + s.successes, 0),
+      offersFound: routes.reduce((n, s) => n + s.offersFound, 0),
+      activeOffers: offers.reduce((n, s) => n + s.offers, 0),
+      airlines: new Set(offers.flatMap(s => s.airlines)).size,
+      cheapestByCurrency: offers.map(s => ({ currency: s._id.currency, ...s.cheapest })),
+      lastSuccessfulRefresh: dates.length ? new Date(Math.max(...dates)) : null };
+  });
 }
 
 async function discoveryMetrics() {
@@ -271,7 +321,7 @@ async function discoveryMetrics() {
     ]),
   ]);
   const counts = stats?.[0] || {};
-  return { catalogAirports: airports.length, countryCodes: new Set(airports.map(a => a.country)).size,
+  return { markets: await marketMetrics(), catalogAirports: airports.length, countryCodes: new Set(airports.map(a => a.country)).size,
     candidateSlotsPerCycle: slots, searchedRoutes: counts.searchedRoutes?.[0]?.count || 0, searchedRoutesWithOffers: counts.routes?.[0]?.count || 0,
     destinationsWithOffers: counts.destinations?.[0]?.count || 0, airlinesWithOffers: counts.airlines?.[0]?.count || 0,
     searches: state?.searches || 0, successfulSearches: state?.successes || 0,
@@ -283,4 +333,4 @@ async function discoveryMetrics() {
 }
 
 module.exports = { startFlightDiscovery, stopFlightDiscovery, runBatch, readDeals, discoveryMetrics,
-  validDeals, feedQuery, searchKey, options, retryCooldown };
+  validDeals, feedQuery, searchKey, options, retryCooldown, marketRouteStages, marketMetrics };
