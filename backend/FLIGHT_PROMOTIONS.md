@@ -24,6 +24,8 @@ From the backend directory, after review, run `node scripts/init-flight-promotio
 
 ## Review and redemption
 
+Eligibility requests can be submitted before a funded campaign is selected. The default senior threshold is 65 and can be set with `FLIGHT_BENEFITS_SENIOR_AGE`. To reuse those verified requests, configure the funded campaign with the same threshold and the eligibility policy version returned by `GET /api/flight-promotions/eligibility`. Customers must accept the funded campaign terms before using the credit.
+
 Authenticated customers request a claim after accepting the terms. An administrator can list pending claims with `GET /api/flight-promotions/review` and submit a decision to `POST /api/flight-promotions/review/:id`. Supply `decision`, `reviewReference` and, for approval, `verifiedName` plus `eligibleThrough` for students or `birthDate` for seniors. Birth date is used to calculate the eligibility date and is not stored by the promotion. Review evidence outside the application through the approved process.
 
 Approved customers select “Use offer on a flight”, search and choose an eligible flight. The review and payment pages request a fresh server quote. The server recalculates the credit against the revalidated Duffel offer when creating the payment. Payment and redemption records retain the campaign and amounts. The admin endpoint `POST /api/flight-promotions/release/:orderId` accepts `noChargeConfirmed: true` and a reconciliation `reference` for failed or dropped payments after external reconciliation. Investigate unknown or pending payments before any manual adjustment.

@@ -18,6 +18,7 @@ const claim = new Schema({
   termsVersion: { type: String, required: true }, acceptedAt: { type: Date, required: true },
   status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending" },
   verifiedName: String, eligibleThrough: String, seniorEligibleFrom: String,
+  acceptedCampaignId: String, acceptedCampaignTermsVersion: String, campaignAcceptedAt: Date,
   reviewedBy: String, reviewedAt: Date, reviewReference: String,
 }, { timestamps: true });
 claim.index({ campaignId: 1, userId: 1 }, { unique: true });

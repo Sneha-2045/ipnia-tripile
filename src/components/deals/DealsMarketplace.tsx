@@ -7,7 +7,6 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { CheapestFlightDealCards } from "@/components/flights/CheapestFlightDealCards";
 import { FlightPromotionCards } from "./FlightPromotionCards";
-import { useFlightPromoCampaign } from "./useFlightPromoCampaign";
 import { getDiscoveredFlightDeals, type DiscoveredDeal } from "@/services/flightDealCards";
 import { flightDealLink } from "@/lib/flightDealLink";
 import { formatMoney } from "@/services/flightSearchApi";
@@ -72,7 +71,6 @@ function DestinationHighlights() {
   </>;
 }
 export function DealsMarketplace() {
-  const campaign = useFlightPromoCampaign();
   return <div className="min-h-screen bg-[#f4f6f9] text-[#17365a]">
     <SEO title="Travel Deals | IPNIA" description="Explore recently checked flight fares, country-wise deals and eligible IPNIA international travel offers." path="/deals" />
     <BookingNav />
@@ -86,7 +84,7 @@ export function DealsMarketplace() {
             <p className="mt-4 max-w-lg text-base leading-7 text-white/75">Explore recently checked fares, discover destinations and find travel offers for your journey.</p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Button asChild className="rounded-full bg-[#e2b552] px-6 text-[#102942] hover:bg-[#efc96b]"><Link to="/flights/search">Search flights <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
-              {campaign && <a href="#special-offers" className="inline-flex items-center rounded-full border border-white/30 px-5 py-2 text-sm font-semibold hover:bg-white/10">Explore offers</a>}
+              <a href="#special-offers" className="inline-flex items-center rounded-full border border-white/30 px-5 py-2 text-sm font-semibold hover:bg-white/10">Explore offers</a>
             </div>
           </div>
           <img src="/assets/destinations/hero-travel.jpg" alt="Aircraft wing above clouds at sunset" fetchPriority="high" className="h-56 w-full object-cover sm:h-72 lg:h-full lg:min-h-[340px]" />
@@ -100,32 +98,32 @@ export function DealsMarketplace() {
             </Link>)}
         </div>
       </section>
-      {campaign && <section id="special-offers" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-12 sm:px-6 lg:px-8">
+      <section id="special-offers" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-12 sm:px-6 lg:px-8">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-[#956b12]">Special travel promotions</p>
-        <h2 className="mt-2 font-heading text-3xl font-bold">Travel benefits for your journey</h2>
-        <p className="mb-6 mt-2 text-[#51647b]">Verify your student or senior citizen eligibility and apply your IPNIA credit during eligible domestic or international flight checkout.</p>
+        <h2 className="mt-2 font-heading text-3xl font-bold">Exclusive Flight Benefits</h2>
+        <p className="mb-6 mt-2 text-[#51647b]">Making international and domestic travel more affordable. Unlock exclusive $100 flight discounts for students and senior citizens.</p>
         <FlightPromotionCards />
-      </section>}
-      <DestinationHighlights />
+      </section>
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="rounded-[2rem] border border-[#dce4ed] bg-white px-4 sm:px-7">
           <CheapestFlightDealCards />
         </div>
       </section>
+      <DestinationHighlights />
       <section className="mx-auto grid max-w-7xl gap-6 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:px-8">
         <div className="rounded-3xl bg-[#e8eef5] p-6 sm:p-8">
           <TicketPercent className="h-6 w-6 text-[#956b12]" />
           <h2 className="mt-3 font-heading text-2xl font-bold">How to claim your offer</h2>
           <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm leading-6 text-[#415875]">
-            <li>Sign in and submit an eligible student or senior request when a campaign is open.</li>
+            <li>Sign in and submit an eligible student or senior request.</li>
             <li>Complete IPNIA’s eligibility review through the approved process.</li>
-            <li>Choose an eligible international USD fare and review your credit before payment.</li>
+            <li>Choose an eligible domestic or international flight and review the credit at checkout.</li>
           </ol>
         </div>
         <div className="rounded-3xl bg-[#102942] p-6 text-white sm:p-8">
           <ShieldCheck className="h-6 w-6 text-[#e2b552]" />
           <h2 className="mt-3 font-heading text-2xl font-bold">Terms and eligibility</h2>
-          <p className="mt-4 text-sm leading-6 text-white/75">Credits require approval, available campaign funding and an eligible international fare. Domestic flights and hotel deposits do not qualify. The airline fare remains unchanged. Campaign terms are shown before submitting a request.</p>
+          <p className="mt-4 text-sm leading-6 text-white/75">Credits require verified eligibility, available funding and an eligible flight fare. One credit applies per booking. Hotel deposits do not qualify. The airline fare remains unchanged.</p>
         </div>
       </section>
       <section className="mx-auto grid max-w-7xl gap-5 px-4 pb-14 sm:px-6 lg:grid-cols-3 lg:px-8">

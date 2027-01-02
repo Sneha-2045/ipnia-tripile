@@ -7,6 +7,13 @@ const { FlightPromoCampaign: Campaign, FlightPromoClaim: Claim, FlightPromoRedem
 class PromotionError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
 }
+function eligibilityPolicy() {
+  const configured = Number(process.env.FLIGHT_BENEFITS_SENIOR_AGE || 65);
+  const seniorAge = Number.isInteger(configured) && configured >= 18 && configured <= 120 ? configured : 65;
+  return { _id: `flight-eligibility-v1-age${seniorAge}`, id: `flight-eligibility-v1-age${seniorAge}`, amountUsdCents: 10000, currency: "USD", seniorAge,
+    termsVersion: `flight-eligibility-v1-age${seniorAge}`,
+    terms: "Eligibility is reviewed by IPNIA. Students must provide current enrolment evidence. Senior citizens must meet the age requirement on departure. One credit may be applied per eligible booking, subject to the funded campaign terms shown at checkout." };
+}
 function validDay(s) {
   return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) &&
     Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
@@ -65,7 +72,9 @@ function amountMinor(value, digits) {
   return result;
 }
 function calculateCredit(c, claim, raw, customerName, now = new Date(), fx = null) {
-  if (!c || !claim || claim.status !== "approved" || claim.campaignId !== c._id || claim.termsVersion !== c.termsVersion)
+  const policy = eligibilityPolicy();
+  const matchesPolicy = claim?.campaignId === policy.id && c?.termsVersion === policy.termsVersion && c?.seniorAge === policy.seniorAge;
+  if (!c || !claim || claim.status !== "approved" || (!matchesPolicy && claim.campaignId !== c._id) || claim.termsVersion !== c.termsVersion)
     throw new PromotionError("An approved offer is required.");
   if (!claim.verifiedName || nameKey(claim.verifiedName) !== nameKey(customerName))
     throw new PromotionError("The verified traveller must be the primary traveller.");
@@ -115,7 +124,12 @@ async function quoteCredit({ userId, claimId, raw, customerName, session = null,
   if (!userId || !mongoose.isValidObjectId(claimId)) throw new PromotionError("Sign in and select an approved offer.");
   const c = await activeCampaign(new Date(), session);
   if (!c) throw new PromotionError("This promotion is not currently available.");
-  const claim = await Claim.findOne({ _id: claimId, userId, campaignId: c._id }).session(session);
+  const policy = eligibilityPolicy();
+  const acceptedIds = c.termsVersion === policy.termsVersion && c.seniorAge === policy.seniorAge ? [c._id, policy.id] : [c._id];
+  const claim = await Claim.findOne({ _id: claimId, userId, campaignId: { $in: acceptedIds } }).session(session);
+  if (claim && claim.campaignId !== c._id &&
+      (claim.acceptedCampaignId !== c._id || claim.acceptedCampaignTermsVersion !== c.termsVersion))
+    throw new PromotionError("Accept the current campaign terms before using this credit.");
   const key = c._id + ":offer:" + raw.id;
   const used = await Redemption.exists({ $or: [{ redemptionKey: key },
     { campaignId: c._id, offerId: raw.id, status: { $in: ["reserved", "redeemed"] } }] }).session(session);
@@ -160,5 +174,5 @@ function matchesPromoPayment(payment, order) {
       amountMinor(order.order_amount, digits) === (p.payableMinor ?? p.payableUsdCents);
   } catch { return false; }
 }
-module.exports = { PromotionError, validDay, seniorEligibleFrom, usdCents, internationalDeparture,
+module.exports = { PromotionError, eligibilityPolicy, validDay, seniorEligibleFrom, usdCents, internationalDeparture,
   calculateCredit, flightDeparture, amountMinor, readCreditQuote, activeCampaign, publicCampaign, quoteCredit, reserveCredit, recordPromoPayment, matchesPromoPayment };

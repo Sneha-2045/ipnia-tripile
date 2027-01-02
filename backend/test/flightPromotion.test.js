@@ -113,3 +113,25 @@ test("converted quote is bound to the offer, user and claim", async t => {
     await assert.rejects(quoteCredit({ userId: "user", claimId, raw, customerName: "Alex Morgan", session: {} }), /Review the converted credit/);
   } finally { delete process.env.FLIGHT_PROMO_CAMPAIGN_ID; }
 });
+test("verified eligibility can be used only with matching funded terms and acceptance", async t => {
+  const { eligibilityPolicy, quoteCredit } = require("../src/services/flightPromotion");
+  const { FlightPromoCampaign: C, FlightPromoClaim: Q, FlightPromoRedemption: R } = require("../src/models/FlightPromotion");
+  const policy = eligibilityPolicy();
+  const c = { ...campaign, termsVersion: policy.termsVersion, seniorAge: policy.seniorAge };
+  const claimId = "507f1f77bcf86cd799439011";
+  const verified = { ...claim, _id: claimId, campaignId: policy.id, termsVersion: policy.termsVersion, eligibleThrough: "2031-01-01" };
+  const raw = { ...offer, expires_at: new Date(Date.now() + 3600000).toISOString(),
+    slices: [{ ...offer.slices[0], segments: [{ departing_at: "2030-04-10T12:00:00" }] }] };
+  const query = v => ({ session: async () => v });
+  process.env.FLIGHT_PROMO_CAMPAIGN_ID = "test";
+  t.mock.method(C, "findOne", () => query(c));
+  t.mock.method(Q, "findOne", () => query(verified));
+  t.mock.method(R, "exists", () => query(null));
+  try {
+    await assert.rejects(quoteCredit({ userId: "user", claimId, raw, customerName: "Alex Morgan" }), /Accept the current campaign terms/);
+    verified.acceptedCampaignId = c._id;
+    verified.acceptedCampaignTermsVersion = c.termsVersion;
+    const q = await quoteCredit({ userId: "user", claimId, raw, customerName: "Alex Morgan" });
+    assert.equal(q.payableMinor, 35025);
+  } finally { delete process.env.FLIGHT_PROMO_CAMPAIGN_ID; }
+});

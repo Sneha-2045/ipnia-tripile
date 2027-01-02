@@ -11,6 +11,7 @@ export function FlightOfferDialog({ type, onClose, onUse }: {
   const { user } = useAuth();
   const location = useLocation();
   const [campaign, setCampaign] = useState<PromoCampaign | null>(null);
+  const [creditAvailable, setCreditAvailable] = useState(false);
   const [claim, setClaim] = useState<PromoClaim | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -21,12 +22,12 @@ export function FlightOfferDialog({ type, onClose, onUse }: {
   useEffect(() => {
     if (!type) return;
     let live = true;
-    setClaim(null); setCampaign(null); setAccepted(false); setConfirmed(false); setBirthDate(""); setError(""); setLoading(true);
+    setClaim(null); setCampaign(null); setCreditAvailable(false); setAccepted(false); setConfirmed(false); setBirthDate(""); setError(""); setLoading(true);
     (async () => {
-      const c = await promoRequest<{ campaign: PromoCampaign | null }>("campaign");
+      const c = await promoRequest<{ policy: PromoCampaign; creditAvailable: boolean }>("eligibility");
       if (!live) return;
-      if (!c.campaign) throw new Error("Offer terms could not be loaded. Please contact IPNIA.");
-      setCampaign(c.campaign);
+      setCampaign(c.policy);
+      setCreditAvailable(c.creditAvailable);
       if (user) {
         const d = await promoRequest<{ claim: PromoClaim | null }>("claim");
         if (live) setClaim(d.claim);
@@ -46,6 +47,15 @@ export function FlightOfferDialog({ type, onClose, onUse }: {
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to submit request."); }
     finally { setLoading(false); }
   }
+  async function acceptCampaign() {
+    if (!claim || !campaign || !accepted) return;
+    setLoading(true); setError("");
+    try {
+      await promoRequest("accept-terms", { claimId: claim.id, termsVersion: campaign.termsVersion });
+      setClaim({ ...claim, termsAccepted: true });
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to accept terms."); }
+    finally { setLoading(false); }
+  }
   return <Dialog open={Boolean(type)} onOpenChange={open => { if (!open) onClose(); }}>
     <DialogContent className="max-h-[90vh] overflow-y-auto bg-white text-[#17365a]">
       <DialogHeader>
@@ -61,7 +71,13 @@ export function FlightOfferDialog({ type, onClose, onUse }: {
           {claim.type !== type && <p>Your existing verification is for {claim.type} travel.</p>}
           {claim.status === "pending" && <p>Submit your {claim.type === "student" ? "student ID or current enrolment document" : "identity or age evidence"} through IPNIA’s approved verification process. <Link to="/contact" className="underline">Contact IPNIA</Link> for submission instructions. Your credit can be used after review.</p>}
           {claim.status === "rejected" && <p>Contact <Link to="/contact" className="underline">IPNIA</Link> for help with your verification.</p>}
-          {claim.status === "approved" && <Button onClick={() => { onUse(claim.id); onClose(); }}>Use verified offer</Button>}
+          {claim.status === "approved" && creditAvailable && claim.termsAccepted === false && campaign && <div className="space-y-3">
+            <p className="whitespace-pre-wrap rounded-lg bg-[#f3f6fa] p-3">{campaign.terms}</p>
+            <label className="flex items-start gap-2"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} /> I accept the promotion terms.</label>
+            <Button disabled={!accepted} onClick={acceptCampaign}>Accept terms</Button>
+          </div>}
+          {claim.status === "approved" && creditAvailable && claim.termsAccepted !== false && <Button onClick={() => { onUse(claim.id); onClose(); }}>Use verified offer</Button>}
+          {claim.status === "approved" && !creditAvailable && <p>Your eligibility is verified. Checkout will confirm the credit for a qualifying flight.</p>}
           <Button variant="outline" onClick={() => setReload(n => n + 1)}>Refresh status</Button>
         </div> : campaign && <div className="space-y-3 text-sm">
           <p>{type === "student" ? "You must be currently enrolled. A student ID or valid enrolment document will be reviewed by IPNIA." : `You must be at least ${campaign.seniorAge} on departure. IPNIA will review your identity and age evidence.`}</p>

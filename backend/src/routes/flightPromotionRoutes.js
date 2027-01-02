@@ -5,7 +5,7 @@ const { FlightPromoClaim: Claim, FlightPromoRedemption: Redemption, FlightPromoC
 const { Payment } = require("../models/Payment");
 const { getOfferById } = require("../services/duffelService");
 const { verifyFlightPriceSnapshot } = require("../services/flightPriceAudit");
-const { PromotionError, activeCampaign, publicCampaign, seniorEligibleFrom, validDay, quoteCredit } = require("../services/flightPromotion");
+const { PromotionError, eligibilityPolicy, activeCampaign, publicCampaign, seniorEligibleFrom, validDay, quoteCredit } = require("../services/flightPromotion");
 const router = express.Router();
 
 function handle(error, res, next) {
@@ -16,24 +16,54 @@ router.get("/campaign", async (_req, res, next) => {
   try { res.set("Cache-Control", "no-store").json({ success: true, campaign: publicCampaign(await activeCampaign()) }); }
   catch (e) { next(e); }
 });
-router.get("/claim", requireAuth, async (req, res, next) => {
+async function eligibilityContext() {
+  const campaign = await activeCampaign();
+  return campaign ? publicCampaign(campaign) : eligibilityPolicy();
+}
+function claimCampaignIds(campaign) {
+  const policy = eligibilityPolicy();
+  return campaign.termsVersion === policy.termsVersion && campaign.seniorAge === policy.seniorAge
+    ? [...new Set([campaign.id, policy.id])] : [campaign.id];
+}
+router.get("/eligibility", async (_req, res, next) => {
   try {
     const campaign = await activeCampaign();
-    const claim = campaign && await Claim.findOne({ campaignId: campaign._id, userId: req.auth.userId }).lean();
+    res.set("Cache-Control", "no-store").json({ success: true,
+      policy: campaign ? publicCampaign(campaign) : eligibilityPolicy(), creditAvailable: Boolean(campaign) });
+  }
+  catch (e) { next(e); }
+});
+router.get("/claim", requireAuth, async (req, res, next) => {
+  try {
+    const campaign = await eligibilityContext();
+    const claim = await Claim.findOne({ campaignId: { $in: claimCampaignIds(campaign) }, userId: req.auth.userId }).lean();
     res.set("Cache-Control", "no-store").json({ success: true, claim: claim ? {
       id: claim._id, type: claim.type, status: claim.status,
+      termsAccepted: claim.campaignId === campaign.id || claim.acceptedCampaignId === campaign.id,
     } : null });
   } catch (e) { next(e); }
 });
-router.post("/claim", requireAuth, async (req, res, next) => {
+router.post("/accept-terms", requireAuth, async (req, res, next) => {
   try {
     const campaign = await activeCampaign();
-    if (!campaign) throw new PromotionError("This promotion is not available.");
+    if (!campaign || req.body.termsVersion !== campaign.termsVersion || !mongoose.isValidObjectId(req.body.claimId))
+      throw new PromotionError("Current campaign terms are required.");
+    const claim = await Claim.findOneAndUpdate({ _id: req.body.claimId, userId: req.auth.userId,
+      campaignId: { $in: claimCampaignIds(publicCampaign(campaign)) } },
+      { $set: { acceptedCampaignId: campaign._id, acceptedCampaignTermsVersion: campaign.termsVersion, campaignAcceptedAt: new Date() } }, { new: true });
+    if (!claim) throw new PromotionError("Eligibility request not found.", 404);
+    res.json({ success: true });
+  } catch (e) { handle(e, res, next); }
+});
+router.post("/claim", requireAuth, async (req, res, next) => {
+  try {
+    const campaign = await eligibilityContext();
     if (!["student", "senior"].includes(req.body.type) || req.body.termsVersion !== campaign.termsVersion || req.body.statusConfirmed !== true)
       throw new PromotionError("Select an offer and accept the current terms.");
     if (req.body.type === "senior" && (!validDay(req.body.birthDate) || req.body.birthDate > new Date().toISOString().slice(0, 10)))
       throw new PromotionError("A valid date of birth is required.");
-    const claim = await Claim.findOneAndUpdate({ campaignId: campaign._id, userId: req.auth.userId },
+    const existing = await Claim.findOne({ campaignId: { $in: claimCampaignIds(campaign) }, userId: req.auth.userId });
+    const claim = existing || await Claim.findOneAndUpdate({ campaignId: campaign.id, userId: req.auth.userId },
       { $setOnInsert: { type: req.body.type, status: "pending", termsVersion: campaign.termsVersion, acceptedAt: new Date() } }, { upsert: true, new: true });
     res.json({ success: true, claim: { id: claim._id, type: claim.type, status: claim.status } });
   } catch (e) { handle(e, res, next); }
@@ -53,7 +83,8 @@ router.post("/review/:id", requireAdmin, async (req, res, next) => {
         typeof reviewReference !== "string" || !reviewReference.trim()) throw new PromotionError("A review decision and reference are required.");
     const claim = await Claim.findOne({ _id: req.params.id, status: "pending" });
     if (!claim) throw new PromotionError("Pending claim not found.", 404);
-    const campaign = await Campaign.findById(claim.campaignId);
+    const policy = eligibilityPolicy();
+    const campaign = claim.campaignId === policy.id ? policy : await Campaign.findById(claim.campaignId);
     if (!campaign) throw new PromotionError("Campaign not found.", 404);
     const changes = { status: decision, reviewedBy: req.auth.userId, reviewedAt: new Date(), reviewReference: reviewReference.trim() };
     if (decision === "approved") {

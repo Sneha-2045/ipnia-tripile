@@ -4,7 +4,7 @@ import { getAuthToken } from "@/lib/authApi";
 export type PromoType = "student" | "senior";
 export type PromoCampaign = { id: string; amountUsdCents: number; currency: "USD"; seniorAge: number;
   termsVersion: string; terms: string; endsAt: string };
-export type PromoClaim = { id: string; type: PromoType; status: "pending" | "approved" | "rejected"; used?: boolean };
+export type PromoClaim = { id: string; type: PromoType; status: "pending" | "approved" | "rejected"; used?: boolean; termsAccepted?: boolean };
 export type PromoQuote = { campaignId: string; claimId: string; type: PromoType; termsVersion: string;
   currency: string; digits: number; originalMinor: number; creditMinor: number; payableMinor: number;
   creditUsdCents: number; quoteToken: string };
