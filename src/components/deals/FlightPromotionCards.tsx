@@ -7,12 +7,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { promoRequest, selectPromo, usd, type PromoCampaign, type PromoClaim, type PromoType } from "@/services/flightPromotions";
 
 const cards = [
-  { type: "student" as const, title: "Student international travel", image: "/assets/ipnia/education-travel.jpg",
-    alt: "Students walking together on a university campus", icon: GraduationCap, cta: "Claim Student Offer",
-    description: "Your student journey deserves more savings. Explore international flights for study and adventure." },
-  { type: "senior" as const, title: "Senior citizen international travel", image: "/assets/deals/senior-travel.jpg",
-    alt: "An older couple relaxing on a beach", icon: HeartHandshake, cta: "Claim Senior Offer",
-    description: "Explore the world with greater savings on eligible international flight bookings." },
+  { type: "student" as const, image: "/assets/ipnia/education-travel.jpg",
+    alt: "Students walking together on a university campus", icon: GraduationCap, cta: "Claim Student Offer" },
+  { type: "senior" as const, image: "/assets/deals/senior-travel.jpg",
+    alt: "An older couple relaxing on a beach", icon: HeartHandshake, cta: "Claim Senior Offer" },
 ];
 function creditLabel(cents: number) {
   return cents % 100 === 0 ? `$${cents / 100}` : usd(cents);
@@ -27,6 +25,7 @@ export function FlightPromotionCards() {
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const amount = creditLabel(campaign?.amountUsdCents ?? 10000);
   useEffect(() => {
     promoRequest<{ campaign: PromoCampaign | null }>("campaign").then(d => setCampaign(d.campaign))
       .catch(() => setCampaign(null)).finally(() => setLoaded(true));
@@ -49,24 +48,23 @@ export function FlightPromotionCards() {
   }
   return <>
     <div className="grid gap-6 lg:grid-cols-2">
-      {cards.map(({ type: kind, title, image, alt, icon: Icon, cta, description }) => <article key={kind}
+      {cards.map(({ type: kind, image, alt, icon: Icon, cta }) => <article key={kind}
         className="group overflow-hidden rounded-3xl border border-[#dce4ed] bg-white shadow-[0_12px_36px_rgba(20,45,75,.07)]">
         <div className="relative h-48 overflow-hidden sm:h-56">
           <img src={image} alt={alt} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
           <span className="absolute left-5 top-5 inline-flex items-center gap-2 rounded-full bg-[#102942] px-3 py-1.5 text-xs font-semibold text-[#f1cf78]"><Icon className="h-4 w-4" /> {kind === "student" ? "Student travel" : "Senior travel"}</span>
         </div>
         <div className="p-6 sm:p-7">
-          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#956b12]">{campaign ? `${creditLabel(campaign.amountUsdCents)} off · IPNIA credit` : "International flight programme"}</p>
-          <h3 className="mt-2 font-heading text-2xl font-bold text-[#17365a]">{campaign ? `${creditLabel(campaign.amountUsdCents)} OFF International Flights for ${kind === "student" ? "Students" : "Senior Citizens"}` : title}</h3>
-          <p className="mt-3 text-sm leading-6 text-[#51647b]">{campaign
-            ? kind === "student" ? `Your student journey deserves more savings. Enjoy an exclusive ${creditLabel(campaign.amountUsdCents)} discount on eligible international flight bookings with IPNIA.`
-              : `Explore the world with greater savings. Enjoy an exclusive ${creditLabel(campaign.amountUsdCents)} discount on eligible international flight bookings with IPNIA.`
-            : description}</p>
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#956b12]">{amount} off · IPNIA credit</p>
+          <h3 className="mt-2 font-heading text-2xl font-bold text-[#17365a]">{amount} OFF International Flights for {kind === "student" ? "Students" : "Senior Citizens"}</h3>
+          <p className="mt-3 text-sm leading-6 text-[#51647b]">{kind === "student"
+            ? `Your student journey deserves more savings. Enjoy an exclusive ${amount} discount on eligible international flight bookings with IPNIA.`
+            : `Explore the world with greater savings. Enjoy an exclusive ${amount} discount on eligible international flight bookings with IPNIA.`}</p>
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Button disabled={!loaded || !campaign} className="bg-[#17365a] text-white hover:bg-[#244b73]" onClick={() => {
+            <Button disabled={!loaded} className="bg-[#17365a] text-white hover:bg-[#244b73]" onClick={() => {
               setClaim(null); setAccepted(false); setError(""); setType(kind);
             }}>{cta} <ArrowRight className="ml-2 h-4 w-4" /></Button>
-            {!campaign && loaded && <span className="text-xs text-[#64758a]">Offer currently unavailable</span>}
+            <span className="text-xs text-[#64758a]">{loaded && !campaign ? "Programme preview · activation pending" : "Eligibility and campaign terms apply"}</span>
           </div>
           {kind === "senior" && <p className="mt-3 text-[11px] text-[#64758a]">Photo by <a className="underline" href="https://commons.wikimedia.org/wiki/File:An_old_couple_relaxing_on_the_beach.jpg">Hector Alejandro</a>, <a className="underline" href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a> · resized</p>}
         </div>
@@ -76,7 +74,8 @@ export function FlightPromotionCards() {
       <DialogContent className="max-h-[90vh] overflow-y-auto bg-white text-[#17365a]">
         <DialogHeader><DialogTitle>{type === "student" ? "Claim Student Offer" : "Claim Senior Offer"}</DialogTitle>
           <DialogDescription>Eligibility is reviewed before any credit can be used.</DialogDescription></DialogHeader>
-        {!user ? <Button asChild><Link to="/login" state={{ redirectTo: "/deals#special-offers" }}>Sign in to continue</Link></Button>
+        {!campaign ? <p className="text-sm text-[#51647b]">Claims will open once IPNIA has activated the funded campaign. Please check back for redemption details.</p>
+          : !user ? <Button asChild><Link to="/login" state={{ redirectTo: "/deals#special-offers" }}>Sign in to continue</Link></Button>
           : claim ? <div className="space-y-3">
             <p>Request status · {claim.status}</p>
             <p className="break-all text-xs text-[#64758a]">Request reference · {claim.id}</p>
