@@ -6,6 +6,7 @@ const {
   getPaymentStatus,
 } = require("../controllers/paymentController");
 const { validateCreatePayment } = require("../middleware/validatePayment");
+const { optionalAuth } = require("../middleware/requireAuth");
 
 const router = express.Router();
 
@@ -20,7 +21,7 @@ const createOrderLimiter = rateLimit({
   },
 });
 
-router.post("/create-order", createOrderLimiter, validateCreatePayment, createOrder);
+router.post("/create-order", createOrderLimiter, optionalAuth, validateCreatePayment, createOrder);
 router.post("/webhook", handleWebhook);
 router.get("/:orderId/status", getPaymentStatus);
 

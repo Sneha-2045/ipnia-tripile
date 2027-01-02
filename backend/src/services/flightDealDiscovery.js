@@ -264,7 +264,7 @@ async function readDeals(query = {}) {
       generatedAt: null, cacheHit: false };
     query = { ...query, market: selected.code };
   }
-  const cacheKey = JSON.stringify(["market", "type", "airline", "currency", "date", "sort", "diverse", "limit", "page"].map(k => query[k] || ""));
+  const cacheKey = JSON.stringify(["market", "view", "type", "airline", "currency", "date", "sort", "diverse", "limit", "page"].map(k => query[k] || ""));
   const cached = feedCache.get(cacheKey);
   if (cached && cached.until > started) {
     return { ...cached.value, markets: available, items: cached.value.items.filter(item => new Date(item.expiresAt).getTime() > started),
@@ -279,7 +279,7 @@ async function readDeals(query = {}) {
   const diverse = !market && query.diverse === "true";
   const pipeline = [
     { $match: match },
-    ...(market ? marketRouteStages() : itineraryStages()),
+    ...(market || query.view === "routes" ? marketRouteStages() : itineraryStages()),
     { $setWindowFields: { partitionBy: "$destination", output: { destinationCount: { $count: {} } } } },
     ...(diverse ? diversityStages() : []),
   ];

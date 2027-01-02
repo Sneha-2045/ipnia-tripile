@@ -79,6 +79,12 @@ function publicPaymentView(payment) {
     currency: payment.currency,
     paymentStatus: payment.paymentStatus,
     paymentMethod: payment.paymentMethod || null,
+    promotion: payment.flightPromotion ? {
+      type: payment.flightPromotion.type, currency: "USD",
+      originalUsdCents: payment.flightPromotion.originalUsdCents,
+      creditUsdCents: payment.flightPromotion.creditUsdCents,
+      payableUsdCents: payment.flightPromotion.payableUsdCents,
+    } : null,
     customer: {
       name: payment.customer.name,
       email: payment.customer.email,
@@ -100,7 +106,12 @@ function publicPaymentView(payment) {
  */
 async function createOrder(req, res, next) {
   try {
-    const { currency, customer, flightOfferId, hotelPlaceId, priceAuditToken } = req.body;
+    const { currency, customer, flightOfferId, hotelPlaceId, priceAuditToken, promoClaimId } = req.body;
+    const { PromotionError, reserveCredit } = require("../services/flightPromotion");
+    let promotionOffer = null;
+    if (promoClaimId && (!req.auth?.userId || !flightOfferId)) {
+      return res.status(400).json({ success: false, message: "Sign in to use an approved flight offer." });
+    }
 
     let amount = 0;
     let paymentCurrency = currency || "INR";
@@ -160,6 +171,7 @@ async function createOrder(req, res, next) {
           });
         }
         amount = Number(latestAmount);
+        promotionOffer = rawOffer;
         paymentCurrency = latestCurrency;
         sourceAmountFromBooking = true;
         amountKind = "flight_offer";
@@ -233,17 +245,7 @@ async function createOrder(req, res, next) {
       });
     }
 
-    console.info("[payments] create-order", {
-      notify_url: notifyUrl,
-      amount,
-      amountKind,
-      flightOfferId: flightOfferId || null,
-      hotelPlaceId: hotelPlaceId || null,
-      sourceAmountFromBooking,
-      priceVerification,
-    });
-
-    const payment = await Payment.create({
+    const paymentData = {
       ipniaOrderId,
       customer,
       amount,
@@ -253,7 +255,29 @@ async function createOrder(req, res, next) {
       sourceAmountFromBooking,
       flightPriceVerification: priceVerification,
       webhookReceived: false,
-    });
+    };
+    let payment;
+    if (promoClaimId) {
+      const session = await require("mongoose").startSession();
+      try {
+        await session.withTransaction(async () => {
+          const promotion = await reserveCredit({ userId: req.auth.userId, claimId: promoClaimId,
+            raw: promotionOffer, customerName: customer.name, orderId: ipniaOrderId, session });
+          amount = promotion.payableUsdCents / 100;
+          paymentData.amount = amount;
+          paymentData.flightPromotion = promotion;
+          [payment] = await Payment.create([paymentData], { session });
+        });
+      } catch (error) {
+        if (error instanceof PromotionError || error.code === 11000)
+          return res.status(400).json({ success: false, message: error instanceof PromotionError ? error.message : "This offer has already been reserved." });
+        throw error;
+      } finally { await session.endSession(); }
+    } else {
+      payment = await Payment.create(paymentData);
+    }
+    console.info("[payments] create-order", { amount, currency: paymentCurrency, amountKind,
+      flightOfferId: flightOfferId || null, hotelPlaceId: hotelPlaceId || null, promotionalCredit: Boolean(promoClaimId) });
 
     let cashfreeOrder;
     try {
@@ -301,6 +325,7 @@ async function createOrder(req, res, next) {
       amount: payment.amount,
       currency: payment.currency,
       priceVerification,
+      promotion: payment.flightPromotion || null,
       paymentStatus: payment.paymentStatus,
     });
   } catch (err) {
@@ -379,6 +404,7 @@ async function handleWebhook(req, res, next) {
 
     // Idempotency: skip if this exact event was already processed
     if (payment.processedWebhookIds.includes(eventId)) {
+      if (payment.flightPromotion) await require("../services/flightPromotion").recordPromoPayment(payment.ipniaOrderId, payment.paymentStatus);
       return res.status(200).json({
         success: true,
         message: "Webhook already processed",
@@ -387,10 +413,18 @@ async function handleWebhook(req, res, next) {
       });
     }
 
-    const mappedStatus = mapCashfreeOrderStatus(
+    let mappedStatus = mapCashfreeOrderStatus(
       order.order_status,
       paymentObj.payment_status
     );
+    if (payment.flightPromotion && mappedStatus === "SUCCESS") {
+      const { matchesPromoPayment } = require("../services/flightPromotion");
+      const confirmedOrder = order.order_amount == null ? await getCashfreeOrder(payment.ipniaOrderId) : order;
+      if (!matchesPromoPayment(payment, confirmedOrder)) {
+        mappedStatus = "UNKNOWN";
+        payment.lastError = "Promotional payment amount requires reconciliation.";
+      }
+    }
 
     // Do not downgrade SUCCESS once achieved
     if (payment.paymentStatus !== "SUCCESS") {
@@ -423,6 +457,7 @@ async function handleWebhook(req, res, next) {
     }
 
     await payment.save();
+    if (payment.flightPromotion) await require("../services/flightPromotion").recordPromoPayment(payment.ipniaOrderId, payment.paymentStatus);
 
     return res.status(200).json({
       success: true,
@@ -481,10 +516,15 @@ async function getPaymentStatus(req, res, next) {
           // payments endpoint may be empty before attempt
         }
 
-        const mapped = mapCashfreeOrderStatus(
+        let mapped = mapCashfreeOrderStatus(
           cfOrder.order_status,
           paymentStatusHint
         );
+        if (payment.flightPromotion && mapped === "SUCCESS" &&
+            !require("../services/flightPromotion").matchesPromoPayment(payment, cfOrder)) {
+          mapped = "UNKNOWN";
+          payment.lastError = "Promotional payment amount requires reconciliation.";
+        }
 
         if (payment.paymentStatus !== "SUCCESS") {
           payment.paymentStatus = mapped;
@@ -497,6 +537,7 @@ async function getPaymentStatus(req, res, next) {
       }
     }
 
+    if (payment.flightPromotion) await require("../services/flightPromotion").recordPromoPayment(payment.ipniaOrderId, payment.paymentStatus);
     return res.status(200).json({
       success: true,
       payment: publicPaymentView(payment),

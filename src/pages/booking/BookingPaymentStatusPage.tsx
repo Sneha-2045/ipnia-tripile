@@ -17,6 +17,7 @@ const BookingPaymentStatusPage = () => {
   const [remoteStatus, setRemoteStatus] = useState<string>("PENDING");
   const [amountPaid, setAmountPaid] = useState<number | null>(null);
   const [amountCurrency, setAmountCurrency] = useState<string | null>(null);
+  const [creditCents, setCreditCents] = useState<number | null>(null);
 
   const orderId =
     params.get("order_id") ||
@@ -47,6 +48,7 @@ const BookingPaymentStatusPage = () => {
         setRemoteStatus(status);
         setAmountPaid(res.payment?.amount ?? null);
         setAmountCurrency(res.payment?.currency ?? null);
+        setCreditCents(res.payment?.promotion?.creditUsdCents ?? null);
         setPaymentStatus(
           status === "SUCCESS"
             ? "SUCCESS"
@@ -129,6 +131,7 @@ const BookingPaymentStatusPage = () => {
                         : "—"}
                   </span>
                 </p>
+                {creditCents != null && <p>IPNIA credit applied: <span className="text-white">{formatMoney(String(creditCents / 100), "USD")}</span></p>}
                 <p>
                   Payment Status: <span className="text-white">SUCCESS</span>
                 </p>

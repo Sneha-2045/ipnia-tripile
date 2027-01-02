@@ -1,47 +1,10 @@
 import { Navigate, useParams } from "react-router-dom";
 import { SeoLinkGrid, SeoPageLayout } from "@/components/seo/SeoPageLayout";
-import { dealsByCategory, getDealBySlug, seoDeals } from "@/data/seo/deals";
-import { CheapestFlightDealCards } from "@/components/flights/CheapestFlightDealCards";
+import { getDealBySlug, seoDeals } from "@/data/seo/deals";
+import { DealsMarketplace } from "@/components/deals/DealsMarketplace";
 
 export function DealsIndexPage() {
-  return (
-    <SeoPageLayout
-      title="Travel Deals — Flights & Hotels"
-      description="Explore IPNIA deal guides for cheap flights, cabins, domestic/international travel and hotel categories."
-      path="/deals"
-      keywords="travel deals, cheap flights, hotel deals, IPNIA"
-      breadcrumbs={[{ label: "Home", to: "/" }, { label: "Deals" }]}
-      headline="Travel deals"
-      subhead="Useful deal categories with real search CTAs — not date spam."
-      primaryCta={{ label: "Search flights", to: "/flights/search" }}
-      secondaryCta={{ label: "Search hotels", to: "/hotels/search" }}
-    >
-      <div className="space-y-6">
-        <CheapestFlightDealCards />
-        <SeoLinkGrid
-          title="Flight deals"
-          links={dealsByCategory("flights").map((d) => ({
-            label: d.title,
-            to: `/deals/${d.slug}`,
-          }))}
-        />
-        <SeoLinkGrid
-          title="Hotel deals"
-          links={dealsByCategory("hotels").map((d) => ({
-            label: d.title,
-            to: `/deals/${d.slug}`,
-          }))}
-        />
-        <SeoLinkGrid
-          title="Travel"
-          links={dealsByCategory("travel").map((d) => ({
-            label: d.title,
-            to: `/deals/${d.slug}`,
-          }))}
-        />
-      </div>
-    </SeoPageLayout>
-  );
+  return <DealsMarketplace />;
 }
 
 export function DealDetailPage() {

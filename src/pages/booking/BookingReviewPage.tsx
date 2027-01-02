@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { useFlightBooking } from "@/contexts/FlightBookingContext";
 import { formatInr, travellerFullName } from "@/lib/bookingValidation";
 import { formatMoney } from "@/services/flightSearchApi";
+import { useFlightPromotionQuote } from "@/components/deals/useFlightPromotionQuote";
+import { usd } from "@/services/flightPromotions";
 
 const BookingReviewPage = () => {
   const navigate = useNavigate();
@@ -13,10 +15,12 @@ const BookingReviewPage = () => {
   const flight = state.selectedFlight;
   const hotel = state.hotel;
   const pb = state.priceBreakdown;
+  const primary = state.travellers.find(t => t.type === "adult") || state.travellers[0];
+  const promo = useFlightPromotionQuote(flight?.id, primary ? travellerFullName(primary) : undefined, flight?.priceAuditToken);
   const flightPriceChanged = Boolean((location.state as { flightPriceChanged?: boolean } | null)?.flightPriceChanged);
 
   const onContinue = () => {
-    if (!state.reviewConsent) return;
+    if (!state.reviewConsent || (promo.claimId && !promo.quote)) return;
     navigate("/booking/payment");
   };
 
@@ -148,16 +152,21 @@ const BookingReviewPage = () => {
               />
             )}
             {hotel && !hotel.isDeposit && <Row label="Hotel Taxes" value={formatInr(pb.hotelTaxes)} />}
+            {promo.quote && <Row label="IPNIA promotional credit" value={`−${usd(promo.quote.creditUsdCents)}`} />}
             {pb.discount > 0 && <Row label="Discount" value={`−${formatInr(pb.discount)}`} />}
             <div className="border-t border-white/15 pt-3">
               <Row
                 label={flight ? "Grand Total" : "Deposit Due Now"}
-                value={flight ? formatMoney(flight.totalAmountRaw, flight.currency) : formatInr(pb.grandTotal)}
+                value={promo.quote ? usd(promo.quote.payableUsdCents) : flight ? formatMoney(flight.totalAmountRaw, flight.currency) : formatInr(pb.grandTotal)}
                 strong
               />
             </div>
           </dl>
         </section>
+        {promo.claimId && <div className="rounded-2xl border border-[#e2b552]/30 bg-[#0c1a2e] p-4 text-sm text-white/75">
+          <p>{promo.error || (promo.quote ? "IPNIA credit applied to the customer payment. The airline fare remains unchanged." : "Checking promotional eligibility…")}</p>
+          <button className="mt-2 text-[#e2b552] underline" onClick={promo.remove}>Remove promotional offer</button>
+        </div>}
 
         <section className="rounded-2xl border border-white/10 bg-[#0c1a2e] p-5 md:p-6">
           <h2 className="text-lg font-semibold text-[#e2b552]">Important Information</h2>
@@ -191,7 +200,7 @@ const BookingReviewPage = () => {
         </label>
 
         <Button
-          disabled={!state.reviewConsent}
+          disabled={!state.reviewConsent || Boolean(promo.claimId && !promo.quote)}
           onClick={onContinue}
           className="bg-[#e2b552] font-semibold text-[#0a1628] hover:bg-[#e0b96a] disabled:opacity-40"
         >

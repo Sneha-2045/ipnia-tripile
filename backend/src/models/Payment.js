@@ -88,6 +88,7 @@ const paymentSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: null,
     },
+    flightPromotion: { type: mongoose.Schema.Types.Mixed, default: null },
     webhookReceived: {
       type: Boolean,
       default: false,

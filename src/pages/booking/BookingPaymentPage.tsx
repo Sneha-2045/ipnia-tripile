@@ -8,6 +8,8 @@ import { useFlightBooking } from "@/contexts/FlightBookingContext";
 import { formatInr, travellerFullName, validateTravelDocuments, validateTravellerBasics } from "@/lib/bookingValidation";
 import { createPaymentOrder, FlightPriceChangedError, openCashfreeCheckout } from "@/lib/paymentApi";
 import { formatMoney } from "@/services/flightSearchApi";
+import { useFlightPromotionQuote } from "@/components/deals/useFlightPromotionQuote";
+import { selectPromo, usd } from "@/services/flightPromotions";
 
 const BookingPaymentPage = () => {
   const navigate = useNavigate();
@@ -20,9 +22,14 @@ const BookingPaymentPage = () => {
   const hotel = state.hotel;
   const primary = state.travellers.find((t) => (t.type || "adult") === "adult") || state.travellers[0];
   const pb = state.priceBreakdown;
+  const promo = useFlightPromotionQuote(flight?.id, primary ? travellerFullName(primary) : undefined, flight?.priceAuditToken);
 
   const onPay = async () => {
     setError("");
+    if (promo.claimId && !promo.quote) {
+      setError(promo.error || "Please wait for promotional eligibility to be checked.");
+      return;
+    }
     if (!state.reviewConsent) {
       setError("Please confirm details on the review page first.");
       return;
@@ -59,6 +66,7 @@ const BookingPaymentPage = () => {
         hotelPlaceId: !flight?.id ? hotel?.placeId || hotel?.id || null : null,
         currency: flight?.currency || "INR",
         priceAuditToken: flight?.priceAuditToken || null,
+        promoClaimId: promo.claimId,
         customer: {
           name: travellerFullName(primary),
           email: primary.email.trim(),
@@ -82,6 +90,7 @@ const BookingPaymentPage = () => {
           finalDisplayedAmount: verified.finalAmount,
           finalDisplayedCurrency: verified.finalCurrency,
           priceVerifiedAt: verified.verifiedAt,
+          priceAuditToken: flight.priceAuditToken,
           revalidationStatus: "revalidated",
         });
       }
@@ -91,6 +100,7 @@ const BookingPaymentPage = () => {
         paymentSessionId: order.paymentSessionId,
         paymentStatus: "PENDING",
       });
+      if (order.promotion) selectPromo(null);
 
       sessionStorage.setItem("ipnia_pending_order_id", order.orderId);
 
@@ -207,12 +217,18 @@ const BookingPaymentPage = () => {
                 )}
               </>
             )}
+            {promo.quote && <div className="flex justify-between text-[#e2b552]">
+              <dt>IPNIA credit</dt><dd>−{usd(promo.quote.creditUsdCents)}</dd>
+            </div>}
+            {promo.quote && <div className="flex justify-between">
+              <dt>Original Duffel total</dt><dd>{usd(promo.quote.originalUsdCents)}</dd>
+            </div>}
             <div className="border-t border-white/15 pt-4">
               <p className="text-sm text-white/50">
-                {flight ? "TOTAL (latest Duffel offer)" : "DEPOSIT DUE NOW"}
+                {promo.quote ? "CUSTOMER PAYABLE" : flight ? "TOTAL (latest Duffel offer)" : "DEPOSIT DUE NOW"}
               </p>
               <p className="mt-1 text-4xl font-bold text-[#e2b552]">
-                {flight ? formatMoney(flight.totalAmountRaw, flight.currency) : formatInr(grandTotal)}
+                {promo.quote ? usd(promo.quote.payableUsdCents) : flight ? formatMoney(flight.totalAmountRaw, flight.currency) : formatInr(grandTotal)}
               </p>
               {flight && hotel && !hotel.isDeposit && (
                 <p className="mt-2 text-xs text-white/45">
@@ -223,7 +239,7 @@ const BookingPaymentPage = () => {
           </dl>
 
           <Button
-            disabled={busy}
+            disabled={busy || Boolean(promo.claimId && !promo.quote)}
             onClick={onPay}
             className="mt-6 w-full bg-[#e2b552] font-semibold text-[#0a1628] hover:bg-[#e0b96a] disabled:opacity-50"
           >
@@ -234,6 +250,7 @@ const BookingPaymentPage = () => {
             Before paying, review our <Link className="underline hover:text-[#e2b552]" to="/terms-and-conditions">Terms & Conditions</Link>, <Link className="underline hover:text-[#e2b552]" to="/privacy-policy">Privacy Policy</Link>, and <Link className="underline hover:text-[#e2b552]" to="/refund-policy">Cancellation & Refund Policy</Link>.
           </p>
           {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+          {promo.error && <p className="mt-3 text-sm text-red-400">{promo.error} <button className="underline" onClick={promo.remove}>Remove offer</button></p>}
         </section>
       </div>
     </BookingPageShell>

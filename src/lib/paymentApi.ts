@@ -1,4 +1,6 @@
 import { getApiBase } from "@/lib/apiBase";
+import { getAuthToken } from "@/lib/authApi";
+import type { PromoQuote } from "@/services/flightPromotions";
 
 export type CreateOrderResponse = {
   success: boolean;
@@ -7,6 +9,7 @@ export type CreateOrderResponse = {
   amount: number;
   currency: string;
   paymentStatus: string;
+  promotion?: PromoQuote | null;
   priceVerification?: {
     priceSource: "duffel_api";
     providerOfferId: string;
@@ -53,6 +56,7 @@ export type PaymentStatusResponse = {
     amount: number;
     currency: string;
     paymentStatus: string;
+    promotion?: Pick<PromoQuote, "type" | "currency" | "originalUsdCents" | "creditUsdCents" | "payableUsdCents"> | null;
     paymentMethod?: string | null;
     customer: {
       name: string;
@@ -67,16 +71,18 @@ export async function createPaymentOrder(payload: {
   flightOfferId?: string | null;
   priceAuditToken?: string | null;
   hotelPlaceId?: string | null;
+  promoClaimId?: string | null;
   currency?: string;
   customer: { name: string; email: string; phone: string };
 }): Promise<CreateOrderResponse> {
   const res = await fetch(`${getApiBase()}/api/payments/create-order`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(payload.promoClaimId && getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}) },
     body: JSON.stringify({
       flightOfferId: payload.flightOfferId || null,
       priceAuditToken: payload.priceAuditToken || null,
       hotelPlaceId: payload.hotelPlaceId || null,
+      promoClaimId: payload.promoClaimId || null,
       currency: payload.currency || "INR",
       customer: payload.customer,
     }),

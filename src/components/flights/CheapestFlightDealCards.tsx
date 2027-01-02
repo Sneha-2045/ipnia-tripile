@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowRight, Plane, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/services/flightSearchApi";
@@ -54,6 +54,7 @@ function DealCard({ deal, marketName }: { deal: DiscoveredDeal; marketName: stri
 }
 
 export function CheapestFlightDealCards({ compact = false }: { compact?: boolean }) {
+  const location = useLocation();
   const [feed, setFeed] = useState<DiscoveryFeed | null>(null);
   const [market, setMarket] = useState("auto");
   const [options, setOptions] = useState<Pick<DiscoveryFeed, "airlines" | "currencies">>({ airlines: [], currencies: [] });
@@ -68,12 +69,20 @@ export function CheapestFlightDealCards({ compact = false }: { compact?: boolean
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    const journey = new URLSearchParams(location.search).get("journey");
+    if (journey === "domestic" || journey === "international") {
+      setType(journey);
+      setPage(1);
+    }
+  }, [location.search]);
+
+  useEffect(() => {
     if (window.location.hash !== "#cheapest-flights") return;
     const frame = window.requestAnimationFrame(() => {
       document.getElementById("cheapest-flights")?.scrollIntoView({ block: "start" });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, []);
+  }, [location.hash]);
 
   useEffect(() => {
     const controller = new AbortController();

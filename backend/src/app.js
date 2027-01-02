@@ -79,6 +79,7 @@ function createApp({ getReadiness = () => ({ ready: false, database: "unknown" }
   app.use("/api/flights", flightRoutes);
   app.use("/api/hotels", hotelRoutes);
   app.use("/api/payments", paymentRoutes);
+  app.use("/api/flight-promotions", require("./routes/flightPromotionRoutes"));
   app.use("/api/auth", authRoutes);
   app.use("/api/itineraries", itineraryRoutes);
   app.use("/api/careers", careerRoutes);
