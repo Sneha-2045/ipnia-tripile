@@ -10,7 +10,7 @@ const { FlightPromoCampaign: Campaign, FlightPromoClaim: Claim, FlightPromoRedem
   const c = JSON.parse(fs.readFileSync(path, "utf8"));
   for (const k of ["id", "termsVersion", "terms", "fundingReference", "fulfillmentReference"])
     if (typeof c[k] !== "string" || !c[k].trim()) throw new Error("Missing " + k);
-  if (!Number.isSafeInteger(c.amountUsdCents) || c.amountUsdCents < 1 ||
+  if (c.amountUsdCents !== 10000 ||
       !Number.isSafeInteger(c.budgetUsdCents) || c.budgetUsdCents < c.amountUsdCents ||
       !Number.isInteger(c.seniorAge) || c.seniorAge < 18 || c.seniorAge > 120 ||
       !Number.isFinite(Date.parse(c.startsAt)) || !Number.isFinite(Date.parse(c.endsAt)) ||

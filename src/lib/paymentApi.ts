@@ -56,7 +56,7 @@ export type PaymentStatusResponse = {
     amount: number;
     currency: string;
     paymentStatus: string;
-    promotion?: Pick<PromoQuote, "type" | "currency" | "originalUsdCents" | "creditUsdCents" | "payableUsdCents"> | null;
+    promotion?: Pick<PromoQuote, "type" | "currency" | "digits" | "originalMinor" | "creditMinor" | "payableMinor" | "creditUsdCents"> | null;
     paymentMethod?: string | null;
     customer: {
       name: string;
@@ -72,6 +72,7 @@ export async function createPaymentOrder(payload: {
   priceAuditToken?: string | null;
   hotelPlaceId?: string | null;
   promoClaimId?: string | null;
+  promoQuoteToken?: string | null;
   currency?: string;
   customer: { name: string; email: string; phone: string };
 }): Promise<CreateOrderResponse> {
@@ -83,6 +84,7 @@ export async function createPaymentOrder(payload: {
       priceAuditToken: payload.priceAuditToken || null,
       hotelPlaceId: payload.hotelPlaceId || null,
       promoClaimId: payload.promoClaimId || null,
+      promoQuoteToken: payload.promoQuoteToken || null,
       currency: payload.currency || "INR",
       customer: payload.customer,
     }),

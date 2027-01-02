@@ -6,7 +6,11 @@ export type PromoCampaign = { id: string; amountUsdCents: number; currency: "USD
   termsVersion: string; terms: string; endsAt: string };
 export type PromoClaim = { id: string; type: PromoType; status: "pending" | "approved" | "rejected"; used?: boolean };
 export type PromoQuote = { campaignId: string; claimId: string; type: PromoType; termsVersion: string;
-  currency: "USD"; originalUsdCents: number; creditUsdCents: number; payableUsdCents: number };
+  currency: string; digits: number; originalMinor: number; creditMinor: number; payableMinor: number;
+  creditUsdCents: number; quoteToken: string };
+export function promoMoney(minor: number, quote: Pick<PromoQuote, "currency" | "digits">) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: quote.currency }).format(minor / 10 ** quote.digits);
+}
 const key = "ipnia_selected_flight_promotion";
 export function selectedPromo() { try { return sessionStorage.getItem(key); } catch { return null; } }
 export function selectPromo(id: string | null) {

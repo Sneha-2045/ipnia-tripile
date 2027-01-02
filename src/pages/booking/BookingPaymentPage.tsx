@@ -9,7 +9,7 @@ import { formatInr, travellerFullName, validateTravelDocuments, validateTravelle
 import { createPaymentOrder, FlightPriceChangedError, openCashfreeCheckout } from "@/lib/paymentApi";
 import { formatMoney } from "@/services/flightSearchApi";
 import { useFlightPromotionQuote } from "@/components/deals/useFlightPromotionQuote";
-import { selectPromo, usd } from "@/services/flightPromotions";
+import { selectPromo, promoMoney } from "@/services/flightPromotions";
 
 const BookingPaymentPage = () => {
   const navigate = useNavigate();
@@ -67,6 +67,7 @@ const BookingPaymentPage = () => {
         currency: flight?.currency || "INR",
         priceAuditToken: flight?.priceAuditToken || null,
         promoClaimId: promo.claimId,
+        promoQuoteToken: promo.quote?.quoteToken,
         customer: {
           name: travellerFullName(primary),
           email: primary.email.trim(),
@@ -218,17 +219,17 @@ const BookingPaymentPage = () => {
               </>
             )}
             {promo.quote && <div className="flex justify-between text-[#e2b552]">
-              <dt>IPNIA credit</dt><dd>−{usd(promo.quote.creditUsdCents)}</dd>
+              <dt>IPNIA credit</dt><dd>−{promoMoney(promo.quote.creditMinor, promo.quote)}</dd>
             </div>}
             {promo.quote && <div className="flex justify-between">
-              <dt>Original Duffel total</dt><dd>{usd(promo.quote.originalUsdCents)}</dd>
+              <dt>Original Duffel total</dt><dd>{promoMoney(promo.quote.originalMinor, promo.quote)}</dd>
             </div>}
             <div className="border-t border-white/15 pt-4">
               <p className="text-sm text-white/50">
                 {promo.quote ? "CUSTOMER PAYABLE" : flight ? "TOTAL (latest Duffel offer)" : "DEPOSIT DUE NOW"}
               </p>
               <p className="mt-1 text-4xl font-bold text-[#e2b552]">
-                {promo.quote ? usd(promo.quote.payableUsdCents) : flight ? formatMoney(flight.totalAmountRaw, flight.currency) : formatInr(grandTotal)}
+                {promo.quote ? promoMoney(promo.quote.payableMinor, promo.quote) : flight ? formatMoney(flight.totalAmountRaw, flight.currency) : formatInr(grandTotal)}
               </p>
               {flight && hotel && !hotel.isDeposit && (
                 <p className="mt-2 text-xs text-white/45">

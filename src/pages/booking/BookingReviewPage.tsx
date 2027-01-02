@@ -6,7 +6,8 @@ import { useFlightBooking } from "@/contexts/FlightBookingContext";
 import { formatInr, travellerFullName } from "@/lib/bookingValidation";
 import { formatMoney } from "@/services/flightSearchApi";
 import { useFlightPromotionQuote } from "@/components/deals/useFlightPromotionQuote";
-import { usd } from "@/services/flightPromotions";
+import { promoMoney } from "@/services/flightPromotions";
+import { CheckoutFlightBenefits } from "@/components/deals/CheckoutFlightBenefits";
 
 const BookingReviewPage = () => {
   const navigate = useNavigate();
@@ -34,6 +35,7 @@ const BookingReviewPage = () => {
       <SEO title="Review Booking | IPNIA" description="Review your IPNIA booking before payment." path="/booking/review" />
 
       <div className="space-y-6">
+        {flight && <CheckoutFlightBenefits onSelect={promo.selectClaim} selected={Boolean(promo.quote)} />}
         {flightPriceChanged && (
           <div role="alert" className="rounded-2xl border border-amber-300/40 bg-amber-500/10 p-4 text-sm text-amber-100">
             The airline fare changed during verification. The latest Duffel price is shown below. Review it and confirm again before continuing to payment.
@@ -152,12 +154,12 @@ const BookingReviewPage = () => {
               />
             )}
             {hotel && !hotel.isDeposit && <Row label="Hotel Taxes" value={formatInr(pb.hotelTaxes)} />}
-            {promo.quote && <Row label="IPNIA promotional credit" value={`−${usd(promo.quote.creditUsdCents)}`} />}
+            {promo.quote && <Row label="IPNIA promotional credit" value={`−${promoMoney(promo.quote.creditMinor, promo.quote)}`} />}
             {pb.discount > 0 && <Row label="Discount" value={`−${formatInr(pb.discount)}`} />}
             <div className="border-t border-white/15 pt-3">
               <Row
                 label={flight ? "Grand Total" : "Deposit Due Now"}
-                value={promo.quote ? usd(promo.quote.payableUsdCents) : flight ? formatMoney(flight.totalAmountRaw, flight.currency) : formatInr(pb.grandTotal)}
+                value={promo.quote ? promoMoney(promo.quote.payableMinor, promo.quote) : flight ? formatMoney(flight.totalAmountRaw, flight.currency) : formatInr(pb.grandTotal)}
                 strong
               />
             </div>

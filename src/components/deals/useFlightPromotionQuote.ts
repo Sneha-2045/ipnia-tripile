@@ -16,5 +16,6 @@ export function useFlightPromotionQuote(offerId?: string, travellerName?: string
     return () => { live = false; };
   }, [claimId, offerId, travellerName, priceAuditToken]);
   function remove() { selectPromo(null); setClaimId(null); setQuote(null); setError(""); }
-  return { claimId, quote, error, remove };
+  function selectClaim(id: string) { selectPromo(id); setClaimId(id); }
+  return { claimId, quote, error, remove, selectClaim };
 }

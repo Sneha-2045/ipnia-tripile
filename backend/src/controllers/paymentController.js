@@ -80,10 +80,12 @@ function publicPaymentView(payment) {
     paymentStatus: payment.paymentStatus,
     paymentMethod: payment.paymentMethod || null,
     promotion: payment.flightPromotion ? {
-      type: payment.flightPromotion.type, currency: "USD",
+      type: payment.flightPromotion.type, currency: payment.flightPromotion.currency || "USD",
       originalUsdCents: payment.flightPromotion.originalUsdCents,
       creditUsdCents: payment.flightPromotion.creditUsdCents,
       payableUsdCents: payment.flightPromotion.payableUsdCents,
+      digits: payment.flightPromotion.digits, originalMinor: payment.flightPromotion.originalMinor,
+      creditMinor: payment.flightPromotion.creditMinor, payableMinor: payment.flightPromotion.payableMinor,
     } : null,
     customer: {
       name: payment.customer.name,
@@ -106,7 +108,7 @@ function publicPaymentView(payment) {
  */
 async function createOrder(req, res, next) {
   try {
-    const { currency, customer, flightOfferId, hotelPlaceId, priceAuditToken, promoClaimId } = req.body;
+    const { currency, customer, flightOfferId, hotelPlaceId, priceAuditToken, promoClaimId, promoQuoteToken } = req.body;
     const { PromotionError, reserveCredit } = require("../services/flightPromotion");
     let promotionOffer = null;
     if (promoClaimId && (!req.auth?.userId || !flightOfferId)) {
@@ -262,8 +264,8 @@ async function createOrder(req, res, next) {
       try {
         await session.withTransaction(async () => {
           const promotion = await reserveCredit({ userId: req.auth.userId, claimId: promoClaimId,
-            raw: promotionOffer, customerName: customer.name, orderId: ipniaOrderId, session });
-          amount = promotion.payableUsdCents / 100;
+            raw: promotionOffer, customerName: customer.name, orderId: ipniaOrderId, session, quoteToken: promoQuoteToken });
+          amount = promotion.payableMinor / 10 ** promotion.digits;
           paymentData.amount = amount;
           paymentData.flightPromotion = promotion;
           [payment] = await Payment.create([paymentData], { session });

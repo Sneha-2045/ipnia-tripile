@@ -1,12 +1,14 @@
 # International flight promotional credits
 
-Promotions are **off by default**. No campaign, budget, eligibility policy or supplier funding has been activated by this change. Do not activate a campaign until the business, finance and fulfillment owners have approved the terms and reconciled a test payment end to end.
+A funded campaign must be selected in the backend. No budget or supplier funding is created by the application. Do not activate a campaign until the business, finance and fulfillment owners have approved the terms and reconciled a test payment end to end.
 
 ## Scope
 
-The credit is per booking and per account per campaign. The verified person must be the primary traveller. Only live, unexpired international Duffel offers priced in USD qualify. Domestic and hotel-only bookings are excluded. The customer payable must be at least USD 1 after credit. The airline's price stays unchanged. IPNIA funds the difference. No currency conversion is performed.
+The credit applies to domestic and international live Duffel offers. A verified primary traveller may use one category per booking, on separate bookings over time. Duplicate reservations of the same offer are rejected. The fare must exceed the credit by at least one currency unit. The airline price stays unchanged and IPNIA funds the difference.
 
-Student status is reviewed manually through the operator's approved evidence process, with an eligibility end date. Senior age is checked on the first departure date against the campaign's configured age. The reviewer records the verified name and the date the age threshold is reached. The application does not collect identity documents. Establish an approved evidence channel, retention policy and reviewer access before opening claims.
+The USD credit is converted to the offer currency using the ECB daily reference cross rate, rounded to the currency's minor unit. These are reference rates for determining the promotional credit, not executable supplier settlement rates. The feed is cached for six hours and rejected after seven days. Currencies without an ECB rate or without Cashfree support are excluded. A signed, short-lived quote holds the rate through payment creation.
+
+Student status is reviewed manually using a student ID or current enrolment evidence. Senior age is independently reviewed against the configured threshold on departure. The customer submits a date of birth confirmation, but the reviewer must independently verify it. Do not send identity documents through ordinary contact forms. Establish an approved evidence submission channel, retention policy and reviewer access before opening claims.
 
 ## Funding and fulfillment
 
@@ -16,7 +18,7 @@ Campaign budget is reserved atomically with a payment record in a MongoDB transa
 
 ## Operator setup
 
-Use a MongoDB replica set supporting transactions. Prepare a reviewed JSON file with `id`, `termsVersion`, `terms`, `seniorAge`, `amountUsdCents`, `budgetUsdCents`, `fundingReference`, `fulfillmentReference`, `startsAt` and `endsAt`. For the requested offer, the amount is 10000 USD cents. Terms must explicitly cover eligibility, limits, expiration, redemption and cancellation. References must identify actual approved funding and the supplier settlement procedure.
+Use a MongoDB replica set supporting transactions. For existing installations, create the unique redemptionKey index, then run `node scripts/migrate-flight-promotion-redemptions.js apply` during a maintenance window before allowing repeat bookings. The migration removes only the old per-user unique index and retains records. Prepare a reviewed JSON file with `id`, `termsVersion`, `terms`, `seniorAge`, `amountUsdCents`, `budgetUsdCents`, `fundingReference`, `fulfillmentReference`, `startsAt` and `endsAt`. For the requested offer, set amountUsdCents to 10000. Funding references must identify real approved funds and a supplier settlement procedure. Terms must explicitly cover eligibility, limits, expiration, redemption and cancellation. References must identify actual approved funding and the supplier settlement procedure.
 
 From the backend directory, after review, run `node scripts/init-flight-promotion.js CONFIG.json create` to create an inactive campaign and its indexes. Test in an isolated environment first. Once verified, `node scripts/init-flight-promotion.js CONFIG.json activate` activates the stored campaign. Set `FLIGHT_PROMO_CAMPAIGN_ID` to its ID in the intended backend environment. The script never runs automatically. Disable the campaign by clearing that setting or marking the campaign inactive.
 
@@ -29,3 +31,7 @@ Approved customers select “Use offer on a flight”, search and choose an elig
 ## Verification before launch
 
 Run the automated tests, then exercise an isolated MongoDB replica set and Cashfree sandbox with actual reviewed terms and a funded test campaign. Verify a genuine Duffel offer and supplier fulfillment, payment confirmation, concurrent duplicate requests, cancellation and refunds. No live payment or supplier booking was made during implementation.
+
+## Refunds and reconciliation
+
+The recorded customer charge is the maximum amount that can be returned to the customer for a fully refunded payment. The original provider fare and the promotional credit are recorded separately. Supplier refunds and promotion budget restoration require operator reconciliation. This application does not automatically issue Cashfree refunds or supplier cancellations. Never return the promotional credit to the customer as cash. Confirm the actual refund and cancellation policies and processor capabilities before launch.

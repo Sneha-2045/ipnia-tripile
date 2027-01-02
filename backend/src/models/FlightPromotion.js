@@ -27,10 +27,11 @@ const redemption = new Schema({
   orderId: { type: String, required: true, unique: true },
   redemptionKey: { type: String, unique: true, sparse: true },
   offerId: { type: String, required: true }, amountUsdCents: { type: Number, required: true },
+  type: { type: String, enum: ["student", "senior"] }, currency: String,
+  originalMinor: Number, creditMinor: Number, payableMinor: Number, verificationStatus: String,
   status: { type: String, enum: ["reserved", "redeemed", "released"], default: "reserved" },
   reconciliationReference: String,
 }, { timestamps: true });
-redemption.index({ campaignId: 1, userId: 1 }, { unique: true });
 module.exports = {
   FlightPromoCampaign: mongoose.model("FlightPromoCampaign", campaign),
   FlightPromoClaim: mongoose.model("FlightPromoClaim", claim),

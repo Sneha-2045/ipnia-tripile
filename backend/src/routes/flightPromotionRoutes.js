@@ -20,9 +20,8 @@ router.get("/claim", requireAuth, async (req, res, next) => {
   try {
     const campaign = await activeCampaign();
     const claim = campaign && await Claim.findOne({ campaignId: campaign._id, userId: req.auth.userId }).lean();
-    const used = claim && await Redemption.exists({ redemptionKey: campaign._id + ":" + req.auth.userId });
     res.set("Cache-Control", "no-store").json({ success: true, claim: claim ? {
-      id: claim._id, type: claim.type, status: claim.status, used: Boolean(used),
+      id: claim._id, type: claim.type, status: claim.status,
     } : null });
   } catch (e) { next(e); }
 });
@@ -30,8 +29,10 @@ router.post("/claim", requireAuth, async (req, res, next) => {
   try {
     const campaign = await activeCampaign();
     if (!campaign) throw new PromotionError("This promotion is not available.");
-    if (!["student", "senior"].includes(req.body.type) || req.body.termsVersion !== campaign.termsVersion)
+    if (!["student", "senior"].includes(req.body.type) || req.body.termsVersion !== campaign.termsVersion || req.body.statusConfirmed !== true)
       throw new PromotionError("Select an offer and accept the current terms.");
+    if (req.body.type === "senior" && (!validDay(req.body.birthDate) || req.body.birthDate > new Date().toISOString().slice(0, 10)))
+      throw new PromotionError("A valid date of birth is required.");
     const claim = await Claim.findOneAndUpdate({ campaignId: campaign._id, userId: req.auth.userId },
       { $setOnInsert: { type: req.body.type, status: "pending", termsVersion: campaign.termsVersion, acceptedAt: new Date() } }, { upsert: true, new: true });
     res.json({ success: true, claim: { id: claim._id, type: claim.type, status: claim.status } });

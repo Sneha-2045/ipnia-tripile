@@ -1,4 +1,7 @@
 const mongoose = require("mongoose");
+const crypto = require("node:crypto");
+const { getPromotionRate, minorDigits } = require("./promotionFx");
+const { getFlightPriceAuditSecret } = require("./flightPriceAudit");
 const { FlightPromoCampaign: Campaign, FlightPromoClaim: Claim, FlightPromoRedemption: Redemption } = require("../models/FlightPromotion");
 
 class PromotionError extends Error {
@@ -27,7 +30,7 @@ function usdCents(value) {
 async function activeCampaign(now = new Date(), session = null) {
   const id = process.env.FLIGHT_PROMO_CAMPAIGN_ID;
   if (!id) return null;
-  return Campaign.findOne({ _id: id, active: true, startsAt: { $lte: now }, endsAt: { $gt: now },
+  return Campaign.findOne({ _id: id, active: true, amountUsdCents: 10000, startsAt: { $lte: now }, endsAt: { $gt: now },
     fundingReference: { $type: "string", $ne: "" }, fulfillmentReference: { $type: "string", $ne: "" },
     $expr: { $gte: ["$remainingUsdCents", "$amountUsdCents"] } }).session(session);
 }
@@ -49,47 +52,99 @@ function internationalDeparture(raw) {
   }
   return international ? [...dates].sort()[0] : null;
 }
-function calculateCredit(c, claim, raw, customerName, now = new Date()) {
+function flightDeparture(raw) {
+  if (!raw?.live_mode || !Array.isArray(raw.slices) || !raw.slices.length) return null;
+  const dates = raw.slices.map(s => s.segments?.[0]?.departing_at?.slice(0, 10));
+  return dates.every(validDay) ? dates.sort()[0] : null;
+}
+function amountMinor(value, digits) {
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(String(value));
+  if (!match || (match[2] || "").slice(digits).replace(/0/g, "")) throw new PromotionError("Invalid fare precision.");
+  const result = Number(match[1]) * 10 ** digits + Number((match[2] || "").slice(0, digits).padEnd(digits, "0"));
+  if (!Number.isSafeInteger(result)) throw new PromotionError("Invalid fare amount.");
+  return result;
+}
+function calculateCredit(c, claim, raw, customerName, now = new Date(), fx = null) {
   if (!c || !claim || claim.status !== "approved" || claim.campaignId !== c._id || claim.termsVersion !== c.termsVersion)
     throw new PromotionError("An approved offer is required.");
   if (!claim.verifiedName || nameKey(claim.verifiedName) !== nameKey(customerName))
     throw new PromotionError("The verified traveller must be the primary traveller.");
   if (!raw?.expires_at || !Number.isFinite(Date.parse(raw.expires_at)) || Date.parse(raw.expires_at) <= now.getTime()) throw new PromotionError("The flight offer has expired.");
-  const departure = internationalDeparture(raw);
-  if (!departure || departure < now.toISOString().slice(0, 10)) throw new PromotionError("Only international flights qualify.");
+  const departure = flightDeparture(raw);
+  if (!departure || departure < now.toISOString().slice(0, 10)) throw new PromotionError("A current flight offer is required.");
   if (claim.type === "student" && (!validDay(claim.eligibleThrough) || claim.eligibleThrough < departure))
     throw new PromotionError("Student verification does not cover the departure date.");
   if (claim.type === "senior" && (!validDay(claim.seniorEligibleFrom) || claim.seniorEligibleFrom > departure))
     throw new PromotionError("The senior age requirement is not met on departure.");
-  if (!["student", "senior"].includes(claim.type) || raw.total_currency !== "USD")
-    throw new PromotionError("This offer is available for USD fares only.");
-  const originalUsdCents = usdCents(raw.total_amount);
-  const creditUsdCents = c.amountUsdCents;
-  if (!Number.isSafeInteger(creditUsdCents) || creditUsdCents < 1 || originalUsdCents - creditUsdCents < 100)
-    throw new PromotionError("The payable fare after credit must be at least USD 1.");
+  if (!["student", "senior"].includes(claim.type)) throw new PromotionError("Invalid offer category.");
+  const currency = raw.total_currency;
+  let digits;
+  try { digits = minorDigits(currency); } catch { throw new PromotionError("Unsupported payment currency."); }
+  if (currency === "USD") fx = { rate: 1, date: null, source: "USD" };
+  if (!fx || !Number.isFinite(fx.rate) || fx.rate <= 0) throw new PromotionError("Exchange rate is required.");
+  const originalMinor = amountMinor(raw.total_amount, digits);
+  if (!Number.isSafeInteger(c.amountUsdCents) || c.amountUsdCents < 1) throw new PromotionError("Invalid credit amount.");
+  const creditMinor = Math.round(c.amountUsdCents / 100 * fx.rate * 10 ** digits);
+  const payableMinor = originalMinor - creditMinor;
+  if (!Number.isSafeInteger(creditMinor) || creditMinor < 1 || payableMinor < 10 ** digits)
+    throw new PromotionError("The fare must exceed the credit by at least one currency unit.");
   return { campaignId: c._id, claimId: String(claim._id), type: claim.type, termsVersion: c.termsVersion,
-    currency: "USD", originalUsdCents, creditUsdCents, payableUsdCents: originalUsdCents - creditUsdCents };
+    currency, digits, originalMinor, creditMinor, payableMinor, creditUsdCents: c.amountUsdCents,
+    fx: { rate: fx.rate, date: fx.date, source: fx.source },
+    ...(currency === "USD" ? { originalUsdCents: originalMinor, payableUsdCents: payableMinor } : {}) };
 }
-async function quoteCredit({ userId, claimId, raw, customerName, session = null }) {
+function signCreditQuote(quote, raw, userId) {
+  const payload = Buffer.from(JSON.stringify({ quote, offerId: raw.id, fare: String(raw.total_amount),
+    userId, expires: Math.min(Date.now() + 15 * 60000, Date.parse(raw.expires_at)) })).toString("base64url");
+  const sig = crypto.createHmac("sha256", getFlightPriceAuditSecret()).update("promo-quote:" + payload).digest("base64url");
+  return payload + "." + sig;
+}
+function readCreditQuote(token, raw, userId, claimId) {
+  try {
+    const [payload, signature, extra] = String(token || "").split(".");
+    if (!payload || !signature || extra) return null;
+    const expected = crypto.createHmac("sha256", getFlightPriceAuditSecret()).update("promo-quote:" + payload).digest();
+    const supplied = Buffer.from(signature, "base64url");
+    if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return null;
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString());
+    return data.expires > Date.now() && data.offerId === raw.id && data.fare === String(raw.total_amount) &&
+      data.quote.currency === raw.total_currency && data.userId === userId && data.quote.claimId === claimId ? data.quote : null;
+  } catch { return null; }
+}
+async function quoteCredit({ userId, claimId, raw, customerName, session = null, quoteToken = null }) {
   if (!userId || !mongoose.isValidObjectId(claimId)) throw new PromotionError("Sign in and select an approved offer.");
   const c = await activeCampaign(new Date(), session);
   if (!c) throw new PromotionError("This promotion is not currently available.");
   const claim = await Claim.findOne({ _id: claimId, userId, campaignId: c._id }).session(session);
-  const used = await Redemption.exists({ redemptionKey: c._id + ":" + userId }).session(session);
-  if (used) throw new PromotionError("This promotion has already been reserved or redeemed.");
-  return calculateCredit(c, claim, raw, customerName);
+  const key = c._id + ":offer:" + raw.id;
+  const used = await Redemption.exists({ $or: [{ redemptionKey: key },
+    { campaignId: c._id, offerId: raw.id, status: { $in: ["reserved", "redeemed"] } }] }).session(session);
+  if (used) throw new PromotionError("This flight offer has already been reserved or redeemed.");
+  const previous = quoteToken && readCreditQuote(quoteToken, raw, userId, claimId);
+  if (quoteToken && !previous) throw new PromotionError("The credit quote expired. Review your flight again.");
+  if (session && raw.total_currency !== "USD" && !previous) throw new PromotionError("Review the converted credit before payment.");
+  let fx;
+  try { fx = previous?.fx || await getPromotionRate(raw.total_currency); }
+  catch { throw new PromotionError("Exchange rates are temporarily unavailable. Please try again."); }
+  const quote = calculateCredit(c, claim, raw, customerName, new Date(), fx);
+  if (previous && (previous.campaignId !== quote.campaignId || previous.type !== quote.type ||
+      previous.creditMinor !== quote.creditMinor || previous.payableMinor !== quote.payableMinor))
+    throw new PromotionError("The credit changed. Review your flight again.");
+  return { ...quote, ...(!session ? { quoteToken: signCreditQuote(quote, raw, userId) } : {}) };
 }
 // Called inside the same MongoDB transaction as the payment record creation.
-async function reserveCredit({ userId, claimId, raw, customerName, orderId, session }) {
+async function reserveCredit({ userId, claimId, raw, customerName, orderId, session, quoteToken }) {
   if (!session) throw new Error("A transaction is required");
-  const quote = await quoteCredit({ userId, claimId, raw, customerName, session });
+  const quote = await quoteCredit({ userId, claimId, raw, customerName, session, quoteToken });
   const funded = await Campaign.updateOne({ _id: quote.campaignId, active: true,
     remainingUsdCents: { $gte: quote.creditUsdCents } }, { $inc: { remainingUsdCents: -quote.creditUsdCents } }, { session });
   if (!funded.modifiedCount) throw new PromotionError("The promotional budget is exhausted.");
   await Redemption.create([{ campaignId: quote.campaignId, userId, claimId, orderId,
-    redemptionKey: quote.campaignId + ":" + userId,
-    offerId: raw.id, amountUsdCents: quote.creditUsdCents }], { session });
-  return quote;
+    redemptionKey: quote.campaignId + ":offer:" + raw.id,
+    offerId: raw.id, type: quote.type, originalMinor: quote.originalMinor, creditMinor: quote.creditMinor,
+    payableMinor: quote.payableMinor, currency: quote.currency, verificationStatus: "approved",
+    amountUsdCents: quote.creditUsdCents }], { session });
+  return { ...quote, userId, verificationStatus: "approved", bookingReference: orderId };
 }
 async function recordPromoPayment(orderId, status) {
   if (status !== "SUCCESS") return;
@@ -98,9 +153,12 @@ async function recordPromoPayment(orderId, status) {
 function matchesPromoPayment(payment, order) {
   if (!payment.flightPromotion) return true;
   try {
-    return order?.order_currency === "USD" &&
-      usdCents(order.order_amount) === payment.flightPromotion.payableUsdCents;
+    const p = payment.flightPromotion;
+    const currency = p.currency || "USD";
+    const digits = p.digits ?? 2;
+    return order?.order_currency === currency &&
+      amountMinor(order.order_amount, digits) === (p.payableMinor ?? p.payableUsdCents);
   } catch { return false; }
 }
 module.exports = { PromotionError, validDay, seniorEligibleFrom, usdCents, internationalDeparture,
-  calculateCredit, activeCampaign, publicCampaign, quoteCredit, reserveCredit, recordPromoPayment, matchesPromoPayment };
+  calculateCredit, flightDeparture, amountMinor, readCreditQuote, activeCampaign, publicCampaign, quoteCredit, reserveCredit, recordPromoPayment, matchesPromoPayment };
